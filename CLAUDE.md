@@ -13,7 +13,7 @@ written by a model.
 
 Two deliveries over one implementation:
 
-- `tamandua/mcp/server.py` -- 16 read-only tools
+- `tamandua/mcp/server.py` -- 19 read-only tools
 - `tamandua/index/` -- writes `SWATPLUS_INDEX.md` into a checkout,
   plus a pointer in each assistant's instruction file
 
@@ -41,7 +41,7 @@ with neither the parser nor a SWAT+ checkout present.
 export SWATPLUS_SOURCE=/path/to/swatplus
 export SWATPLUS_REFERENCE_CORPUS=/path/to/swatplus-reference-corpus  # the parser
 pip install -e ".[dev]"
-python -m pytest -q          # 374 pass with source, parser + Ames; 330/44 without
+python -m pytest -q          # 402 pass with source, parser + Ames; 356/46 without
 ```
 
 `swatplus-build` from inside a SWAT+ checkout writes the facts file and

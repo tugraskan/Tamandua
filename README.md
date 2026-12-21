@@ -86,7 +86,8 @@ Batch returns structured JSON in both output modes. It accepts indexed source
 tools such as `callers`, `find_procedure` and `file_io`. Each item is limited
 to 8,000 bytes in the batch JSON, including its advisories. An oversized item
 returns an error with a way to retry, and the remaining items still run.
-`read_output` and nested `batch` calls are unavailable in a batch.
+`read_output`, `trace_variable` and nested `batch` calls are unavailable in a
+batch.
 
 **Input-file layouts.** What SWAT+ reads from each input file, column by
 column, in read order -- derived from the facts, with every column citing its
@@ -177,10 +178,12 @@ tamandua/
 │   ├── render.py      #   SWATPLUS_INDEX.md
 │   ├── install.py     #   assistant instruction-file pointers
 │   ├── scope.py       #   loop nesting, for conditional breakpoints
+│   ├── context.py     #   IF, CASE and DO context around a source line
+│   ├── trace.py       #   evidence for one variable path, by section
 │   ├── programs.py    #   the main program in main.f90.in, as a procedure
 │   ├── reads.py       #   where each value is read, and how
 │   └── layouts.py     #   input-file column layouts and the links between files
-├── mcp/server.py      # 16 read-only tools over the same objects
+├── mcp/server.py      # 19 read-only tools over the same objects
 ├── mcp/client.py      # generic MCP stdio client (talk to another server)
 ├── output/reader.py   # query a run's output files
 └── config.py          # loads docs/pins.toml

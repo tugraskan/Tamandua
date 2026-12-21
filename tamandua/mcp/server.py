@@ -661,7 +661,8 @@ TOOLS: list[tuple[str, str, dict, Callable]] = [
     ("batch", "Run up to eight independent indexed source lookups in request order. "
               "Each result has its own error or payload and any scanner advisories. "
               "Oversized items return an explicit error. The response is structured "
-              "JSON in all modes. Batch and read_output are unavailable inside batch.",
+              "JSON in all modes. Batch, read_output and trace_variable are unavailable "
+              "inside batch; call them directly.",
      {"type": "object", "properties": {"calls": {
          "type": "array", "minItems": 1, "maxItems": BATCH_MAX_CALLS,
          "items": {"type": "object", "properties": {
