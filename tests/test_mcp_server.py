@@ -14,6 +14,8 @@ from pathlib import Path
 from tamandua.mcp import server as _server_module
 
 from tamandua.mcp.server import (
+    BATCH_MAX_CALLS,
+    BATCH_MAX_ITEM_BYTES,
     INVALID_PARAMS,
     Current,
     accepted_arguments,
@@ -32,6 +34,7 @@ from tamandua.mcp.server import (
 from tamandua.index import (
     DerivedType,
     Field,
+    IOUse,
     IndexError_,
     Loop,
     ModuleVariable,
@@ -416,10 +419,10 @@ def _bad_call_index() -> SourceIndex:
     return index
 
 
-def _call(index, name, arguments):
+def _call(index, name, arguments, *, compact=True):
     return handle(index, {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
                           "params": {"name": name, "arguments": arguments}},
-                  compact=True)
+                  compact=compact)
 
 
 def test_a_wrong_argument_name_returns_an_error_instead_of_raising() -> None:
@@ -466,8 +469,170 @@ def test_the_server_still_answers_after_a_bad_call() -> None:
 
 def test_accepted_arguments_reads_the_published_schema() -> None:
     assert accepted_arguments("search_fields") == ["text"]
-    assert accepted_arguments("find_procedure") == ["name"]
+    assert accepted_arguments("find_procedure") == ["name", "summary"]
+    assert accepted_arguments("file_io") == ["file", "summary"]
     assert accepted_arguments("nope") == []
+
+
+def test_find_procedure_summary_keeps_location_counts_and_advisories() -> None:
+    index = _bad_call_index()
+    proc = index.procedure("aqu_read")
+    proc.kind = "subroutine"
+    proc.module = "aquifer"
+    proc.uses.append(Use(module="state", only=("water",), line=2))
+    proc.select_cases.append(SelectCase(subject="mode", cases=("1", "default"), line=20))
+    index.scanner_warnings.append(ScannerWarning(
+        code="example", message="Scanner advisory", file=proc.path, line=20, procedure=proc.name,
+    ))
+    full = t_find_procedure(index, "aqu_read")
+    assert full == t_find_procedure(index, "aqu_read", summary=False)
+    assert full["uses"][0]["only"] == ("water",)
+    assert t_find_procedure(index, "missing", summary=True) == {"name": "missing", "found": "no"}
+    summary = t_find_procedure(index, "AQU_READ", summary=True)
+    assert summary == {
+        "name": "aqu_read", "at": "aqu_read.f90:1-67", "kind": "subroutine", "module": "aquifer",
+        "uses_count": 1, "arguments_count": 0, "locals_count": 0, "select_cases_count": 1,
+        "details": "Set summary=false for the complete procedure details.",
+    }
+    for compact in (False, True):
+        args = {"name": "aqu_read"}
+        complete = _call(index, "find_procedure", args, compact=compact)["result"]["content"]
+        concise = _call(index, "find_procedure", {**args, "summary": True},
+                        compact=compact)["result"]["content"]
+        assert concise[1] == complete[1]
+        if compact:
+            assert "uses_count=1" in concise[0]["text"] and "water" not in concise[0]["text"]
+        else:
+            assert json.loads(concise[0]["text"]) == summary
+
+
+def test_file_io_summary_counts_all_sites_and_warns_about_omitted_procedures() -> None:
+    index = _bad_call_index()
+    index.procedures["hidden"] = Procedure(
+        name="hidden", module=None, path="hidden.f90", location="hidden.f90:1-5",
+    )
+    index.scanner_warnings.append(ScannerWarning(
+        code="omitted_reader", message="Scanner advisory", file="hidden.f90", line=2, procedure="hidden",
+    ))
+    file = "aquifer.aqu"
+    uses = index.io_by_file[file]
+    for procedure, lines in (("hidden", [2, 3]), ("c_reader", [7]), ("b_reader", [6]),
+                             ("aqu_read", [12, 4, 8, 10])):
+        uses.extend(IOUse(file, "read", "107", procedure, line, ("water",)) for line in lines)
+    uses.append(IOUse(file, "write", "54", "aqu_write", 11, ("discharge",)))
+    assert len(t_file_io(index, file)) == 9
+    summary = t_file_io(index, file, summary=True)
+    assert summary["total_sites"] == 9 and summary["omitted_sites"] == 3
+    assert summary["operations"] == [
+        {"op": "read", "total_sites": 8, "total_procedures": 4,
+         "omitted_sites": 3, "omitted_procedures": 1},
+        {"op": "write", "total_sites": 1, "total_procedures": 1,
+         "omitted_sites": 0, "omitted_procedures": 0},
+    ]
+    assert summary["locations"][0] == {
+        "op": "read", "procedure": "aqu_read", "lines": [4, 8, 10], "omitted_sites": 1,
+    }
+    assert len(summary["locations"]) == 4
+    assert summary["locations"][-1]["lines"] == [11]
+    empty = t_file_io(index, "missing", summary=True)
+    assert empty["total_sites"] == empty["omitted_sites"] == 0
+    assert empty["operations"] == empty["locations"] == t_file_io(index, "missing") == []
+    for compact in (False, True):
+        args = {"file": file}
+        complete = _call(index, "file_io", args, compact=compact)["result"]["content"]
+        explicit_full = _call(index, "file_io", {**args, "summary": False},
+                              compact=compact)["result"]["content"]
+        concise = _call(index, "file_io", {**args, "summary": True},
+                        compact=compact)["result"]["content"]
+        assert complete == explicit_full
+        assert concise[1] == complete[1] and "omitted_reader" in concise[1]["text"]
+        if compact:
+            assert "read|aqu_read|4,8,10|1" in concise[0]["text"]
+            assert "summary=false" in concise[0]["text"]
+        else:
+            assert json.loads(concise[0]["text"]) == summary
+
+
+def test_batch_runs_five_callers_in_order_with_independent_errors() -> None:
+    index = _bad_call_index()
+    names = ["fifth", "first", "fourth", "second", "third"]
+    for number, name in enumerate(names, start=1):
+        index.procedures[name] = Procedure(name, None, f"{name}.f90:1-2", f"{name}.f90",
+                                           called_by=[f"caller_{number}"])
+    calls = [{"name": "callers", "arguments": {"procedure": name}} for name in names]
+    calls.insert(2, {"name": "callers", "arguments": {"wrong_parameter": "first"}})
+    calls.insert(4, {"name": "read_output", "arguments": {"file": "run.txt", "column": "q"}})
+    calls.insert(6, {"name": "batch", "arguments": {"calls": []}})
+    replies = []
+    for compact in (True, False):
+        content = _call(index, "batch", {"calls": calls}, compact=compact)["result"]["content"]
+        assert len(content) == 1
+        replies.append(json.loads(content[0]["text"]))
+    assert replies[0] == replies[1]
+    results = replies[0]["results"]
+    assert [item["index"] for item in results] == list(range(8))
+    successful = [item["result"] for item in results if "result" in item]
+    assert [item["procedure"] for item in successful] == names
+    assert [item["callers"] for item in successful] == [[f"caller_{i}"] for i in range(1, 6)]
+    assert [item["error"]["code"] for item in results if "error" in item] == [
+        "invalid_arguments", "tool_not_allowed", "tool_not_allowed",
+    ]
+
+
+def test_batch_keeps_summary_advisories_per_lookup() -> None:
+    index = _bad_call_index()
+    for name in ("a_reader", "b_reader", "c_reader", "z_reader"):
+        file = f"{name}.f90"
+        index.procedures[name] = Procedure(name, None, f"{file}:1-3", file)
+        index.io_by_file["aquifer.aqu"].append(IOUse("aquifer.aqu", "read", "107", name, 2))
+    index.scanner_warnings.append(ScannerWarning(
+        code="z_advisory", message="Advisory for a reader omitted from the summary",
+        file="z_reader.f90", line=2, procedure="z_reader",
+    ))
+    calls = [
+        {"name": "find_procedure", "arguments": {"name": "z_reader", "summary": True}},
+        {"name": "file_io", "arguments": {"file": "aquifer.aqu", "summary": True}},
+        {"name": "find_procedure", "arguments": {"name": "aqu_read"}},
+        {"name": "find_procedure", "arguments": {}},
+    ]
+    content = _call(index, "batch", {"calls": calls})["result"]["content"]
+    assert len(content) == 1
+    procedure, file_io, healthy, bad_call = json.loads(content[0]["text"])["results"]
+    assert procedure["result"]["locals_count"] == 0
+    assert file_io["result"]["omitted_sites"] == 1
+    assert "z_reader" not in [row["procedure"] for row in file_io["result"]["locations"]]
+    assert [procedure["scanner_warnings"][0]["code"], file_io["scanner_warnings"][0]["code"]] == [
+        "z_advisory", "z_advisory",
+    ]
+    assert "scanner_warnings" not in healthy and "scanner_warnings" not in bad_call
+    assert bad_call["error"]["code"] == "lookup_failed"
+
+
+def test_batch_limits_work_inputs_and_response_bytes() -> None:
+    index = _bad_call_index()
+    proc = index.procedure("aqu_read")
+    proc.locals.append(VariableDeclaration(
+        "test", "x" * (BATCH_MAX_ITEM_BYTES - 500), 1, None, None, None, None,
+    ))
+    call = {"name": "find_procedure", "arguments": {"name": "aqu_read"}}
+    reply = _call(index, "batch", {"calls": [call] * (BATCH_MAX_CALLS + 1)})
+    assert reply["error"]["code"] == INVALID_PARAMS
+    content = _call(index, "batch", {"calls": [call] * BATCH_MAX_CALLS})["result"]["content"]
+    text = content[0]["text"]
+    assert len(text.encode("utf-8")) < 64 * 1024
+    assert all("result" in item for item in json.loads(text)["results"])
+
+    proc.locals[0].declaration = "水" * 1_500  # exceeds the limit after JSON escaping
+    calls = [call, {"name": "find_procedure", "arguments": {"name": "x" * 257}},
+             "callers", {"name": "provenance"}]
+    content = _call(index, "batch", {"calls": calls})["result"]["content"]
+    large, bad_args, malformed, last = json.loads(content[0]["text"])["results"]
+    assert large["error"]["code"] == "response_too_large"
+    assert large["error"]["max_bytes"] == BATCH_MAX_ITEM_BYTES
+    assert "summary=true" in large["error"]["message"]
+    assert bad_args["error"]["code"] == "invalid_arguments"
+    assert malformed["error"]["code"] == "invalid_call"
+    assert last["result"]["format_version"] == "2"
 
 
 # ------------------------------------------- which tree is this server reading

@@ -37,17 +37,21 @@ from tamandua.index import (
     input_filenames,
     install_hooks,
     install_pointers,
+    load_snapshot,
     looks_like_swatplus,
     module_variables,
     output_unit_filenames,
     pointer_text,
     render_index,
     resolve_source,
+    save_rhs,
+    save_snapshot,
     source_fingerprint,
     stored_fingerprint,
     stored_index_format,
     stored_parser_commit,
 )
+from tamandua.mcp.server import t_context_at, t_writers
 
 # A real SWAT+ source checkout, when available (see docs/pins.toml).
 REAL_SOURCE = Path(os.environ.get("SWATPLUS_SOURCE", "/workspace/swatplus-62.0.0"))
@@ -388,6 +392,89 @@ def test_field_path_rejects_non_paths() -> None:
 def test_writers_ignore_comparisons(index) -> None:
     """`==` is not an assignment; a false positive here would be noise."""
     assert index.writers_of("i_exist") == []
+
+
+@requires_corpus
+def test_logical_if_writers_and_expressions_survive_snapshot(fake_source, tmp_path) -> None:
+    (fake_source / "normalize_print.f90").write_text("""\
+subroutine normalize_print()
+  if (pco%int_day <= 0) pco%int_day = 1
+  pco%int_day_cur = 0
+100 IF ((pco%int_day_cur > LIMIT(ng(1))) .AND. &
+        ! explanation between the continued lines
+        & INDEX(') !', ')') == 1) PCO (NG(2)) % int_day_cur = MAX(1, ng(3))
+  if (n > 0) pco%int_day_cur = 1; pco%int_day_cur = 2
+  if (n > 0) call record(value=n)
+  if (n) 200, 200, 200
+  if (pco%only_compared == 1) then
+    continue
+  end if
+  if (n > 0) ptr => obj
+200 continue
+end subroutine normalize_print
+""", encoding="utf-8")
+    index = build_source_index(fake_source, Path(CORPUS) if CORPUS else None)
+    facts = save_snapshot(index, tmp_path / FACTS_NAME)
+    assert load_snapshot(facts).writers_of("pco%int_day") == ["normalize_print:2"]
+    assert load_snapshot(facts).writer_details("pco%int_day")[0]["expression"] == "unavailable"
+    save_rhs(index, tmp_path / RHS_NAME)
+    loaded = load_snapshot(facts)
+
+    assert t_writers(loaded, "pco%int_day") == {
+        "variable": "pco%int_day", "assignments": [
+            {"at": "normalize_print:2", "expression": "if (pco%int_day <= 0) pco%int_day = 1"},
+        ],
+    }
+    assert t_writers(loaded, "pco%int_day_cur")["assignments"] == [
+        {"at": "normalize_print:3", "expression": "pco%int_day_cur = 0"},
+        {"at": "normalize_print:4", "expression": (
+            "100 IF ((pco%int_day_cur > LIMIT(ng(1))) .AND. "
+            "INDEX(') !', ')') == 1) PCO (NG(2)) % int_day_cur = MAX(1, ng(3))")},
+        {"at": "normalize_print:7", "expression": (
+            "if (n > 0) pco%int_day_cur = 1; pco%int_day_cur = 2")},
+    ]
+    assert loaded.writers["pco%int_day_cur"].count("normalize_print:7") == 1
+    assert loaded.writers_of("ptr") == ["normalize_print:13"]
+    for path in ("pco%only_compared", "pco", "value", "n"):
+        assert loaded.writers_of(path) == []
+
+
+@requires_corpus
+def test_context_at_round_trips_in_base_facts(fake_source, tmp_path) -> None:
+    source = fake_source / "context_demo.f90"
+    source.write_text("""\
+subroutine context_demo
+  do i = 1, n
+    if (clock(i) >= limit) clock(i) = 0
+  end do
+contains
+  subroutine inner
+    value = 1
+  end subroutine inner
+end subroutine context_demo
+""", encoding="utf-8")
+    index = build_source_index(fake_source, Path(CORPUS) if CORPUS else None)
+    facts = save_snapshot(index, tmp_path / FACTS_NAME)
+    source.unlink()
+    loaded = load_snapshot(facts)
+    before = t_context_at(index, "context_demo", 3)
+    assert t_context_at(loaded, "CONTEXT_DEMO", "3") == before
+    assert before["file"] == "context_demo.f90" and before["status"] == "available"
+    assert [(region["kind"], region["line"]) for region in before["context"]] == [
+        ("do", 2), ("logical if", 3),
+    ]
+    assert t_context_at(loaded, "context_demo", 7)["status"] == "outside_procedure"
+    assert t_context_at(loaded, "inner", 7)["context"] == []
+    assert t_context_at(loaded, "context_demo", 10)["status"] == "outside_procedure"
+    assert "error" in t_context_at(loaded, "context_demo", 0)
+
+    original_scope = index.scope_at("context_demo.f90", 3)
+    assert loaded.scope_at("context_demo.f90", 3) == original_scope
+    payload = json.loads(facts.read_text(encoding="utf-8"))
+    del payload["contexts"]
+    payload["index_format"] = payload["provenance"]["format_version"] = "7"
+    facts.write_text(json.dumps(payload), encoding="utf-8")
+    assert t_context_at(load_snapshot(facts), "context_demo", 3)["status"] == "not_indexed"
 
 
 @requires_corpus
@@ -782,7 +869,7 @@ def test_old_index_format_is_not_current(
 ) -> None:
     artifact = tmp_path / "swatplus-facts.json"
     artifact.write_text(json.dumps({
-        "index_format": "1",
+        "index_format": "6",
         "provenance": {
             "source_fingerprint": source_fingerprint(fake_source),
             "parser_commit": "same-parser",
@@ -793,7 +880,7 @@ def test_old_index_format_is_not_current(
     monkeypatch.setattr("tamandua.index.build.find_corpus", lambda _=None: corpus_src)
     monkeypatch.setattr("tamandua.index.build._git", lambda *_args: "same-parser")
 
-    assert stored_index_format(artifact) == "1"
+    assert stored_index_format(artifact) == "6"
     assert not index_is_current(artifact, fake_source)
 
 

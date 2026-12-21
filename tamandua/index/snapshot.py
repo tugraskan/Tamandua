@@ -25,11 +25,12 @@ from __future__ import annotations
 
 import json
 from collections import defaultdict
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
 from tamandua.index.build import (
-    INDEX_FORMAT_VERSION,
+    LOGICAL_IF_WRITER_FORMAT,
     Comparison,
     Copy,
     DerivedType,
@@ -47,9 +48,8 @@ from tamandua.index.build import (
     Use,
     VariableDeclaration,
     WriterStatement,
-    stored_fingerprint,
-    stored_parser_commit,
 )
+from tamandua.index.context import ContextEvidence, ContextNote, ContextRegion, ProcedureContext
 from tamandua.index.install import RHS_NAME
 
 #: Bumped when the *snapshot file's* own layout changes. Distinct from
@@ -66,7 +66,8 @@ SNAPSHOT_FORMAT = "6"
 #: quietly serving a snapshot that predates one is the assertion that the
 #: *bundled* pair is current, not this allow-list. A format-1 bundle once loaded silently while
 #: answering every `breakpoint` query with zero loops; see
-#: ``tests/test_snapshot.py``.
+#: ``tests/test_snapshot.py``. Index format 8 adds the optional ``contexts``
+#: section without changing existing snapshot fields.
 READABLE_SNAPSHOT_FORMATS = {"1", "2", "3", "4", "5", SNAPSHOT_FORMAT}
 #: Format 2 keeps the statement for every assignment, plain variables and
 #: arrays included, and adds ``reads`` -- where each variable's value is used,
@@ -103,7 +104,7 @@ def save_snapshot(index: SourceIndex, path: Path) -> Path:
     """
     payload = {
         "snapshot_format": SNAPSHOT_FORMAT,
-        "index_format": INDEX_FORMAT_VERSION,
+        "index_format": index.provenance.format_version,
         "provenance": {
             "source_path": index.provenance.source_path,
             "source_commit": index.provenance.source_commit,
@@ -157,6 +158,7 @@ def save_snapshot(index: SourceIndex, path: Path) -> Path:
             for name, items in index.loops.items()
         },
         "unresolved_loop_files": sorted(index.unresolved_loop_files),
+        "contexts": {name: asdict(context) for name, context in index.contexts.items()},
         "comparisons": {
             name: [{"procedure": c.procedure, "line": c.line, "left": c.left,
                     "op": c.op, "right": c.right,
@@ -218,18 +220,31 @@ def rhs_path_for(facts_path: Path) -> Path:
     return facts_path.parent / RHS_NAME
 
 
+def _rhs_index_matches(rhs_format: Any, index_format: Any) -> bool:
+    if rhs_format is not None:
+        return str(rhs_format) == str(index_format)
+    # Older sidecars carried source and parser versions only.
+    try:
+        return int(index_format) < LOGICAL_IF_WRITER_FORMAT
+    except (TypeError, ValueError):
+        return False
+
+
 def rhs_matches_snapshot(rhs_path: Path, facts_path: Path) -> bool:
     """True when a sidecar is the matching companion of ``facts_path``."""
 
     try:
         payload = json.loads(rhs_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+        facts = json.loads(facts_path.read_text(encoding="utf-8"))
+        provenance = facts["provenance"]
+        return (
+            str(payload.get("rhs_format", "missing")) == RHS_FORMAT
+            and payload.get("source_fingerprint") == provenance["source_fingerprint"]
+            and payload.get("parser_commit") == provenance.get("parser_commit")
+            and _rhs_index_matches(payload.get("index_format"), provenance["format_version"])
+        )
+    except (AttributeError, KeyError, OSError, TypeError, json.JSONDecodeError):
         return False
-    return (
-        str(payload.get("rhs_format", "missing")) == RHS_FORMAT
-        and payload.get("source_fingerprint") == stored_fingerprint(facts_path)
-        and payload.get("parser_commit") == stored_parser_commit(facts_path)
-    )
 
 
 def save_rhs(index: SourceIndex, path: Path) -> Path:
@@ -244,6 +259,7 @@ def save_rhs(index: SourceIndex, path: Path) -> Path:
 
     payload = {
         "rhs_format": RHS_FORMAT,
+        "index_format": index.provenance.format_version,
         "source_fingerprint": index.provenance.source_fingerprint,
         "parser_commit": index.provenance.parser_commit,
         "assignments": {
@@ -266,7 +282,7 @@ def save_rhs(index: SourceIndex, path: Path) -> Path:
 
 
 def load_rhs(index: SourceIndex, path: Path) -> SourceIndex:
-    """Attach an RHS sidecar, refusing any pair built from different source."""
+    """Attach an RHS sidecar built from the same source and facts version."""
 
     try:
         payload = json.loads(path.read_text(encoding="utf-8"))
@@ -292,6 +308,11 @@ def load_rhs(index: SourceIndex, path: Path) -> SourceIndex:
             and sidecar_parser != index.provenance.parser_commit):
         raise IndexError_(
             f"RHS sidecar {path} was built with a different parser revision; "
+            "rebuild or remove the sidecar"
+        )
+    if not _rhs_index_matches(payload.get("index_format"), index.provenance.format_version):
+        raise IndexError_(
+            f"RHS sidecar {path} was built with a different index format; "
             "rebuild or remove the sidecar"
         )
 
@@ -374,6 +395,20 @@ def load_snapshot(path: Path) -> SourceIndex:
         for name, items in payload["loops"].items()
     })
     index.unresolved_loop_files = set(payload.get("unresolved_loop_files", ()))
+    index.contexts = {
+        name: ProcedureContext(**{
+            **raw,
+            "regions": [ContextRegion(**{
+                **region,
+                "prior_tests_false": tuple(ContextEvidence(**item)
+                                           for item in region["prior_tests_false"]),
+            }) for region in raw["regions"]],
+            "ambiguous": [ContextNote(**item) for item in raw["ambiguous"]],
+            "unsupported": [ContextNote(**item) for item in raw["unsupported"]],
+            "unresolved": ContextNote(**raw["unresolved"]) if raw["unresolved"] else None,
+            "contained": [tuple(item) for item in raw["contained"]],
+        }) for name, raw in payload.get("contexts", {}).items()
+    }
     # Absent before format 5, so read with a default rather than by key.
     index.comparisons = defaultdict(list, {
         name: [Comparison(**{**item, "loops": None if item["loops"] is None

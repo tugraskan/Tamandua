@@ -235,6 +235,11 @@ def test_logical_statements_join_continuations_and_drop_comments() -> None:
     ]
 
 
+def test_logical_statements_preserve_continued_literals_and_tokens() -> None:
+    text = "if (tag == 'ab  &\n! comment\n&  !cd') coun&\n&ter = 1"
+    assert logical_statements(text) == [(1, "if (tag == 'ab    !cd') counter = 1")]
+
+
 SOURCE = """\
       module m
         real :: shared = 0.

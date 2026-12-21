@@ -27,9 +27,10 @@ from typing import Any
 
 from tamandua.config import resolve_checkout
 from tamandua.index.analyze import analyze_project
+from tamandua.index.context import ContextNote, ContextRegion, ProcedureContext, procedure_context
 from tamandua.index.diagnostics import ScannerWarning, scan_source_warnings
 from tamandua.index.programs import program_scanner
-from tamandua.index.reads import Read, Scope, Span, file_reads
+from tamandua.index.reads import Read, Scope, Span, file_facts
 from tamandua.index.scope import LoopScope, condition_for, loop_ranges
 
 #: Bumped when the extracted fields change shape, so a stale index is
@@ -46,7 +47,10 @@ from tamandua.index.scope import LoopScope, condition_for, loop_ranges
 #: ``program``, keeps every call site as ``called_at``, adds ``reads`` -- where
 #: each variable's value is used, and how -- and keeps the assignment statement
 #: for plain variables and arrays as well as derived-type paths.
-INDEX_FORMAT_VERSION = "6"
+#: Format 7 adds assignments used as the action of a logical IF to ``writers``.
+#: Format 8 adds stored lexical control regions for ``context_at``.
+LOGICAL_IF_WRITER_FORMAT = 7
+INDEX_FORMAT_VERSION = "8"
 
 # Assignment targets: `name`, `name(i)`, `name%comp`, `a%b(i)%c = ...`.
 # The negative lookahead keeps `==` comparisons out.
@@ -150,6 +154,13 @@ class Provenance:
     parser_commit: str | None
     #: Only a real compiler result may change this from ``not_checked``.
     compile_status: str = "not_checked"
+
+    @property
+    def logical_if_writers_indexed(self) -> bool:
+        try:
+            return int(self.format_version) >= LOGICAL_IF_WRITER_FORMAT
+        except (TypeError, ValueError):
+            return False
 
     def as_lines(self) -> list[str]:
         return [
@@ -470,6 +481,8 @@ class SourceIndex:
     #: False for facts that predate format 6, which hold no reads at all --
     #: so "read nowhere" is never answered from a file that cannot know.
     reads_indexed: bool = True
+    #: Keyed by the lowercased procedure name, like ``procedures``.
+    contexts: dict[str, ProcedureContext] = field(default_factory=dict)
 
     # -- lookups; every consumer goes through these ----------------------
 
@@ -750,6 +763,13 @@ class SourceIndex:
             and item.line <= line <= item.end_line
         ]
         return sorted(ranges, key=lambda item: item.start)
+
+    def context_at(
+        self, procedure: str, line: int,
+    ) -> tuple[str, list[ContextRegion], list[ContextNote]]:
+        """Stored lexical control context, outermost first, with its limitations."""
+        context = self.contexts.get(procedure.strip().lower())
+        return context.at(line) if context is not None else ("not_indexed", [], [])
 
     def breakpoint_for(self, variable: str) -> dict[str, Any]:
         """Where to stop to watch a variable, and on what condition.
@@ -1767,12 +1787,12 @@ def _read_scopes(project: Any) -> dict[str, Scope]:
     return scopes
 
 
-def _add_reads(
+def _add_source_statements(
     index: SourceIndex,
     project: Any,
     files: dict[str, Path],
 ) -> None:
-    """Every read in every procedure, and the statement at each site.
+    """Index reads, logical IF writes and lexical control context.
 
     ``files`` maps each scanned file's relative path to the file. An
     ``output`` read names the file written where the build resolved one.
@@ -1792,19 +1812,47 @@ def _add_reads(
             # file; the read keeps the unit as written instead.
             if use.op == "write" and not use.file.startswith("unit_"):
                 written.setdefault((use.procedure.lower(), use.line), use.file)
+    logical_if_writes: dict[str, list[WriterStatement]] = defaultdict(list)
     for relative, file_spans in sorted(spans.items()):
         path = files.get(relative)
         if path is None:
             continue
         text = path.read_text(encoding="utf-8", errors="replace")
-        found, statements = file_reads(text, file_spans)
-        index.read_statements.update(statements)
-        for variable, item in found:
+        facts = file_facts(text, file_spans)
+        for span in file_spans:
+            selected = index.procedure(span.procedure)
+            if (selected is None or selected.path.replace("\\", "/") != relative
+                    or selected.location.rsplit(":", 1)[-1].split("-", 1)[0] != str(span.start)):
+                continue
+            context = procedure_context(span.start, span.end, facts.procedure_statements.get(span.start, ()))
+            if path.suffix.lower() in {".f", ".for", ".ftn", ".f77"} or span.start == span.end:
+                context.unresolved = ContextNote(span.start, span.end,
+                                                 "Free-form procedure boundaries are unavailable")
+                context.regions.clear()
+            context.contained = sorted((other.start, other.end) for other in file_spans
+                                       if span.start < other.start <= other.end <= span.end)
+            index.contexts[span.procedure.lower()] = context
+        index.read_statements.update(facts.read_statements)
+        for item in facts.logical_if_writes:
+            logical_if_writes[item.target].append(WriterStatement(item.procedure, item.line, item.raw))
+        for variable, item in facts.reads:
             if item.kind == "output":
                 target = written.get((item.procedure.lower(), item.line))
                 if target:
                     item = Read(item.procedure, item.line, item.kind, target)
             index.reads[variable].append(item)
+
+    for path, items in logical_if_writes.items():
+        # The source pass has the full text at these sites, even if a future
+        # scanner also emits the assignment action. Keep each site once.
+        locations = {(item.procedure, item.line) for item in items}
+        sites = {f"{procedure}:{line}" for procedure, line in locations}
+        index.writers[path] = [site for site in index.writers[path] if site not in sites]
+        index.writers[path].extend(f"{item.procedure}:{item.line}" for item in items)
+        index.writer_statements[path] = [
+            item for item in index.writer_statements[path]
+            if (item.procedure, item.line) not in locations
+        ] + items
 
 
 def build_source_index(
@@ -2071,5 +2119,5 @@ def build_source_index(
 
     _add_call_comparisons(index, project, call_statements, scopes)
     _add_copies(index, project, scopes)
-    _add_reads(index, project, files_by_relative)
+    _add_source_statements(index, project, files_by_relative)
     return index

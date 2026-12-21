@@ -70,6 +70,24 @@ That writes `swatplus-facts.json` and nothing else. A server started with
 snapshot without restarting. The package-bundled release snapshot remains
 static by design.
 
+**Shorter source lookups.** `find_procedure` and `file_io` return full details
+by default. Pass `summary: true` to `find_procedure` for the location, kind,
+module and counts of imports, arguments, locals and SELECT CASE blocks. Pass
+it to `file_io` for total and omitted I/O sites by operation, with up to three
+procedures per operation and three source lines per procedure. Omit `summary`
+or set it to `false` for the complete response. Both modes retain scanner
+advisories and work with either JSON or compact output.
+
+**Batch source lookups.** `batch` takes `calls`, an array of one to eight
+items with the source tool's `name` and its usual `arguments`. For example,
+send several `callers` requests in one call. Results keep the input order and
+each item carries its own result and scanner advisories or its own error.
+Batch returns structured JSON in both output modes. It accepts indexed source
+tools such as `callers`, `find_procedure` and `file_io`. Each item is limited
+to 8,000 bytes in the batch JSON, including its advisories. An oversized item
+returns an error with a way to retry, and the remaining items still run.
+`read_output` and nested `batch` calls are unavailable in a batch.
+
 **Input-file layouts.** What SWAT+ reads from each input file, column by
 column, in read order -- derived from the facts, with every column citing its
 declaration and every record the statement that reads it:
@@ -111,6 +129,35 @@ the value, so a field whose every read is a copy is never computed with under
 that name -- `bmp_bac` -- and no rows at all means it is never read. The
 reads and statements are in `swatplus-rhs.json`, beside the facts. Kinds,
 limits and the recall audit: [`docs/reads_experiment.md`](docs/reads_experiment.md).
+
+Facts built with index format 7 or later include free-form logical IF assignments in
+`writers`, for example `if (pco%int_day <= 0) pco%int_day = 1`. The RHS sidecar
+keeps the complete logical statement and the site uses the starting source line.
+The bundled SWAT+ 62.0.0 facts include these assignments and their context.
+Older format 6 facts still load and report the coverage gap. Run
+`swatplus-build` in the source checkout to rebuild both files.
+The writer index records source statements. It does not trace writes through
+procedure arguments or establish whether a condition is true at runtime.
+
+**Surrounding conditions and loops.** `context_at` takes a procedure and source
+line. With index format 8 it shows the enclosing IF and CASE branches and DO
+loops, outermost first, with the original headers and line numbers. An ELSE IF
+or ELSE also identifies the earlier tests that must be false to select it.
+Results describe the lexical source. Queries on a block header or terminator
+show its outer context, and a logical IF includes its own source span. The tool
+flags ambiguous packed statements, unsupported constructs and missing context
+in older facts. It works from the base facts without the RHS sidecar.
+
+**Trace a variable.** `trace_variable` takes an exact path such as
+`hnb_d%denit` or `pco%int_day_cur`. It brings together declaration and
+initializer text, READ sites, assignments, uses and output sites, with source
+locations and enclosing conditions when indexed. Possible whole-record writes
+and outputs have separate sections. Possible copy inputs report an earlier READ
+and one indexed copy in the same procedure. The trace does not establish
+runtime order or identify a field's output column from a whole-record WRITE.
+Results include counts and omissions by section. Use `section` with its
+`next_offset` as `offset` for the next page, or change `limit` up to 20 rows
+per section. Full statement text and value uses depend on the RHS sidecar.
 
 ## Pairs with dataselector
 

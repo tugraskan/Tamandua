@@ -285,12 +285,12 @@ previous code derived from the previous bundle, and `unit_107` is gone;
 
 ## Caveats
 
-- **One-line `if` assignments are invisible.** The parser records no
-  assignment inside `if (...) x = y`, so neither `writers` nor `copies` sees
-  one -- 723 of them in 62.0.0. A copy is followed only when every assignment
-  to the path is a copy, so a hidden writer could make a link through copies
-  wrong. `--source` re-checks this on the Fortran: none of the 32 paths the
-  copy-based links rely on is written by a one-line `if`.
+- **One-line `if` assignments in this experiment.** The parser omitted
+  723 of these assignments in 62.0.0. A copy is followed only when every
+  assignment to the path is a copy, so a hidden writer could affect a link.
+  The experiment's `--source` check found none on the 32 paths the copy-based
+  links rely on. Index format 7 now includes these assignments in `writers`.
+  Conditional assignments do not add entries to the `copies` index.
 - **Nor are writes through a call.** A routine that fills its `intent(out)`
   argument writes the caller's variable with no assignment in the caller, and
   neither the facts nor the script look for one.
