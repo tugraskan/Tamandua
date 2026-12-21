@@ -172,9 +172,9 @@ tree is byte-identical, and the JSON is now written with `\n` on every system.
   an `intent(out)` argument is listed too. Follow `detail` to the routine.
 - **An undeclared, implicitly typed variable** is not seen; SWAT+ declares
   with `implicit none`. A component path is a variable whatever its root.
-- **One-line `if` assignments** are reads here, but still not `writers`: the
-  scanner records no assignment for them (16 component references in their
-  targets on 62.0.1).
+- **One-line `if` assignments** contributed 16 component reads in their
+  targets on 62.0.1. The format 6 used for this experiment omitted their
+  writes. Format 7 adds the assignments to `writers`.
 - **Free-form only**; SWAT+ has no fixed-form source. A computed `go to`,
   `stop` code or statement function reads nothing here.
 - **Still no call path**: routines reached only through `interface

@@ -28,6 +28,7 @@ from importlib import resources
 import json
 import os
 import sys
+from collections import defaultdict
 from dataclasses import asdict, is_dataclass
 from pathlib import Path
 from typing import Any, Callable
@@ -40,6 +41,8 @@ from tamandua.index import (
     looks_like_swatplus,
     source_fingerprint,
 )
+from tamandua.index.trace import TRACE_DEFAULT_LIMIT, TRACE_MAX_LIMIT, TRACE_SECTIONS
+from tamandua.index.trace import trace_variable as t_trace_variable
 from tamandua.output.reader import OutputError, query as query_output
 
 PROTOCOL_VERSION = "2024-11-05"
@@ -48,12 +51,24 @@ PROTOCOL_VERSION = "2024-11-05"
 #: missing required one gets back, instead of the server exiting.
 INVALID_PARAMS = -32602
 BUNDLED_FACTS = "data/swatplus-facts.json"
+FILE_IO_SUMMARY_PROCEDURES = 3  # per operation
+FILE_IO_SUMMARY_LINES = 3       # per procedure and operation
+BATCH_MAX_CALLS = 8
+BATCH_MAX_ARGUMENT_CHARS = 256
+BATCH_MAX_ITEM_BYTES = 8_000  # keeps eight rows plus their JSON envelope below 64 KiB
+BATCH_SOURCE_TOOLS = frozenset({
+    "breakpoint", "call_path", "callees", "callers", "context_at", "describe_type",
+    "file_io", "find_procedure", "loops", "module_variable", "provenance", "scope_at",
+    "search_fields", "unit_users", "uses", "writers",
+})
 
 def _rows(items: list[Any]) -> list[dict]:
     return [asdict(i) if is_dataclass(i) else i for i in items]
 
 
-def t_find_procedure(index: SourceIndex, name: str) -> Any:
+def t_find_procedure(index: SourceIndex, name: str, summary: bool = False) -> Any:
+    if not isinstance(summary, bool):
+        raise ValueError("summary must be a boolean")
     proc = index.procedure(name)
     if proc is None:
         return {"name": name, "found": "no"}
@@ -62,10 +77,15 @@ def t_find_procedure(index: SourceIndex, name: str) -> Any:
         "at": proc.location,
         "kind": proc.kind or "unknown",
         "module": proc.module or "none",
-        "uses": _rows(proc.uses) or "none",
-        "arguments": _rows(proc.arguments) or "none",
-        "locals": _rows(proc.locals) or "none",
     }
+    if summary:
+        return {
+            **answer, "uses_count": len(proc.uses), "arguments_count": len(proc.arguments),
+            "locals_count": len(proc.locals), "select_cases_count": len(proc.select_cases),
+            "details": "Set summary=false for the complete procedure details.",
+        }
+    answer.update(uses=_rows(proc.uses) or "none", arguments=_rows(proc.arguments) or "none",
+                  locals=_rows(proc.locals) or "none")
     if proc.select_cases:
         answer["select_cases"] = _rows(proc.select_cases)
     return answer
@@ -89,8 +109,36 @@ def t_callees(index: SourceIndex, procedure: str) -> Any:
     return {"procedure": procedure, "callees": index.callees_of(procedure) or "none"}
 
 
-def t_file_io(index: SourceIndex, file: str) -> Any:
-    return _rows(index.io_for_file(file))
+def t_file_io(index: SourceIndex, file: str, summary: bool = False) -> Any:
+    if not isinstance(summary, bool):
+        raise ValueError("summary must be a boolean")
+    uses = index.io_for_file(file)
+    if not summary:
+        return _rows(uses)
+
+    grouped: dict[str, dict[str, list[int]]] = defaultdict(lambda: defaultdict(list))
+    for use in uses:
+        grouped[use.op][use.procedure].append(use.line)
+    operations = []
+    locations = []
+    for op, procedures in sorted(grouped.items()):
+        shown_sites = 0
+        for procedure in sorted(procedures, key=str.casefold)[:FILE_IO_SUMMARY_PROCEDURES]:
+            lines = procedures[procedure]
+            shown = sorted(lines)[:FILE_IO_SUMMARY_LINES]
+            locations.append({"op": op, "procedure": procedure, "lines": shown,
+                              "omitted_sites": len(lines) - len(shown)})
+            shown_sites += len(shown)
+        total = sum(map(len, procedures.values()))
+        operations.append({"op": op, "total_sites": total, "total_procedures": len(procedures),
+                           "omitted_sites": total - shown_sites,
+                           "omitted_procedures": max(0, len(procedures) - FILE_IO_SUMMARY_PROCEDURES)})
+    return {
+        "file": file, "total_sites": len(uses),
+        "omitted_sites": sum(item["omitted_sites"] for item in operations),
+        "operations": operations, "locations": locations,
+        "details": "Set summary=false for every I/O site, unit and field.",
+    }
 
 
 def t_unit_users(index: SourceIndex, unit: str, op: str = "") -> Any:
@@ -102,6 +150,8 @@ def t_writers(index: SourceIndex, variable: str) -> Any:
     return {
         "variable": variable,
         "assignments": details or "none",
+        **({"coverage_note": "These facts omit logical IF assignments. Rebuild with swatplus-build."}
+           if not index.provenance.logical_if_writers_indexed else {}),
         **({"reads_omitted": {"count": sum(omitted.values()), "by_file": dict(sorted(omitted.items()))}}
            if omitted else {}),
     }
@@ -195,6 +245,13 @@ def _procedures_in_payload(name: str, args: dict, payload: Any) -> set[str]:
 
     visit(payload)
     return procedures
+
+
+def _tool_warnings(index: SourceIndex, name: str, args: dict, payload: Any) -> list[dict]:
+    procedures = _procedures_in_payload(name, args, payload)
+    if name == "file_io" and args.get("summary") is True:
+        procedures.update(item.procedure for item in index.io_for_file(args["file"]))
+    return _warning_rows(index, procedures)
 
 
 def t_search_fields(index: SourceIndex, text: str) -> Any:
@@ -333,6 +390,29 @@ def t_scope_at(index: SourceIndex, procedure: str, line: str) -> Any:
              "header": s.header} for s in scopes]
 
 
+def t_context_at(index: SourceIndex, procedure: str, line: int | str) -> Any:
+    """Lexical IF/CASE branches and DO loops enclosing a source line."""
+    proc = index.procedure(procedure)
+    if proc is None:
+        return {"procedure": procedure, "status": "procedure_not_found"}
+    try:
+        number = int(str(line).strip())
+    except ValueError:
+        number = 0
+    if number < 1:
+        return {"procedure": proc.name, "error": f"line must be a positive integer, got {line!r}"}
+    status, regions, notes = index.context_at(proc.name, number)
+    answer = {"procedure": proc.name, "file": proc.path, "line": number, "status": status,
+              "context": [asdict(item) for item in regions]}
+    if notes:
+        answer["notes"] = [asdict(item) for item in notes]
+    if status == "not_indexed":
+        answer["detail"] = "These facts carry no control context for this procedure. Rebuild with swatplus-build."
+    elif status == "outside_procedure":
+        answer["procedure_location"] = proc.location
+    return answer
+
+
 def t_read_output(index: SourceIndex, file: str, column: str,
                   where: str = "", label_by: str = "") -> Any:
     """Summarise a column of a run's output.
@@ -358,10 +438,67 @@ def t_read_output(index: SourceIndex, file: str, column: str,
     return {"result": summary.render()}
 
 
-def _one(prop: str, desc: str) -> dict:
+def _batch_item(index: SourceIndex, position: int, call: Any) -> dict:
+    item: dict[str, Any] = {"index": position}
+
+    def error(code: str, message: str, **details: Any) -> dict:
+        return {**item, "error": {"code": code, "message": message, **details}}
+
+    if not isinstance(call, dict) or len(call) > 2 or call.keys() - {"name", "arguments"}:
+        return error("invalid_call", "Each call must be an object with a name and optional arguments.")
+    name = call.get("name")
+    if not isinstance(name, str) or not name or len(name) > 64:
+        return error("invalid_call", "Each call must name a source tool using at most 64 characters.")
+    item["name"] = name
+    if name not in BATCH_SOURCE_TOOLS:
+        return error("tool_not_allowed", "Only indexed source lookups are allowed in batch.")
+    args = call.get("arguments", {})
+    accepted = accepted_arguments(name)
+    if not isinstance(args, dict) or len(args) > len(accepted) or args.keys() - set(accepted):
+        return error("invalid_arguments", f"Expected an arguments object for {name} with keys from {accepted}.")
+    for value in args.values():
+        if isinstance(value, str) and len(value) <= BATCH_MAX_ARGUMENT_CHARS:
+            continue
+        if isinstance(value, int) and value.bit_length() <= 63:  # includes booleans
+            continue
+        return error("invalid_arguments", f"Use booleans, small integers, or strings of at most "
+                                          f"{BATCH_MAX_ARGUMENT_CHARS} characters.")
+    try:
+        payload = dispatch(index, name, args)
+        warnings = _tool_warnings(index, name, args, payload)
+    except Exception as exc:  # one failed lookup must leave the rest of the batch usable
+        return error("lookup_failed", f"{type(exc).__name__}: {str(exc)[:300]}")
+    result = {**item, "result": payload}
+    if warnings:
+        result["scanner_warnings"] = warnings
+
+    # JSON is ASCII escaped, so the encoded character count is the byte count.
+    # Stop as soon as the item cannot fit, without constructing a large string.
+    remaining = BATCH_MAX_ITEM_BYTES
+    for part in json.JSONEncoder(separators=(",", ":")).iterencode(result):
+        remaining -= len(part)
+        if remaining < 0:
+            hint = "Run this lookup separately."
+            if name in {"find_procedure", "file_io"} and not args.get("summary"):
+                hint = "Run this lookup separately or retry with summary=true."
+            return error("response_too_large", hint, max_bytes=BATCH_MAX_ITEM_BYTES)
+    return result
+
+
+def t_batch(index: SourceIndex, calls: list) -> dict:
+    if not isinstance(calls, list) or not 1 <= len(calls) <= BATCH_MAX_CALLS:
+        raise ValueError(f"calls must be an array of 1–{BATCH_MAX_CALLS} source lookups")
+    return {"results": [_batch_item(index, position, call) for position, call in enumerate(calls)]}
+
+
+def _one(prop: str, desc: str, *, summary: bool = False) -> dict:
+    properties = {prop: {"type": "string", "description": desc}}
+    if summary:
+        properties["summary"] = {"type": "boolean", "default": False,
+                                 "description": "Return a concise summary. Full details are the default."}
     return {
         "type": "object",
-        "properties": {prop: {"type": "string", "description": desc}},
+        "properties": properties,
         "required": [prop],
     }
 
@@ -371,11 +508,12 @@ TOOLS: list[tuple[str, str, dict, Callable]] = [
                        "main program (main) -- source file, line range, module, "
                        "module imports and only lists, every argument and local "
                        "declaration with source line/type/initial/inline units and "
-                       "meaning, and select-case vocabularies. All stored fields "
-                       "are returned, never sampled or truncated. "
+                       "meaning, and select-case vocabularies. Returns all stored "
+                       "fields by default. Set summary=true for location, kind, "
+                       "module and section counts. "
                        "Returns advisory scanner warnings in a second content "
                        "block when this procedure has any; these are not compiler errors.",
-     _one("name", "Procedure name, e.g. aqu_read"), t_find_procedure),
+     _one("name", "Procedure name, e.g. aqu_read", summary=True), t_find_procedure),
     ("callers", "Routines that call this procedure, and every call site as "
                 "file:line (caller) -- the main program (main.f90.in) "
                 "included. Exhaustive over the whole tree, never sampled or "
@@ -386,8 +524,10 @@ TOOLS: list[tuple[str, str, dict, Callable]] = [
      _one("procedure", "Procedure name"), t_callees),
     ("file_io", "Which routines open/read/write a file, with unit numbers and "
                 "lines. Resolves output files opened via open_output_file. "
-                "Exhaustive over the whole tree, not truncated.",
-     _one("file", "File name, e.g. aquifer.aqu or aquifer_day.txt"), t_file_io),
+                "Returns every site by default. Set summary=true for operation "
+                "totals and up to three procedures per operation and three lines "
+                "per procedure, with omissions counted.",
+     _one("file", "File name, e.g. aquifer.aqu or aquifer_day.txt", summary=True), t_file_io),
     ("unit_users", "Routines using a Fortran unit number, and the file each use "
                    "targets. Optionally filter by operation. Exhaustive, not "
                    "truncated.",
@@ -403,8 +543,8 @@ TOOLS: list[tuple[str, str, dict, Callable]] = [
                 "it or a component (`via: read`, with the `file` read; an "
                 "implied DO loads its items), then those that load a whole "
                 "record it is part of, which also name that `record`. "
-                "Assignments are exhaustive over the whole tree, never sampled "
-                "or truncated; at most 20 READ sites are listed, and "
+                "Facts built with index format 7 include logical IF assignments. "
+                "All indexed assignments are listed. At most 20 READ sites are listed, and "
                 "`reads_omitted` counts the rest by file. Relevant "
                 "scanner warnings are returned separately when present. "
                 "For where a value is read rather than set, use `uses`.",
@@ -495,6 +635,41 @@ TOOLS: list[tuple[str, str, dict, Callable]] = [
       "properties": {"procedure": {"type": "string", "description": "Procedure name"},
                      "line": {"type": "string", "description": "Line number"}},
       "required": ["procedure", "line"]}, t_scope_at),
+    ("context_at", "Static source context for a line of a procedure: enclosing "
+                   "IF branches, logical IF actions, SELECT CASE branches and DO "
+                   "loops, outermost first. Includes header line numbers and prior "
+                   "tests for ELSE IF and ELSE. Status reports old facts and "
+                   "unresolved or ambiguous source. No runtime evaluation.",
+     {"type": "object", "properties": {
+         "procedure": {"type": "string", "description": "Procedure name"},
+         "line": {"type": "integer", "minimum": 1, "description": "Physical source line number"},
+     }, "required": ["procedure", "line"]}, t_context_at),
+    ("trace_variable", "Static evidence for one exact variable path: declarations and "
+                       "initializers, inputs, assignments, uses and outputs, with "
+                       "source locations and lexical context. Possible ancestor-record "
+                       "effects and one-hop copy inputs are marked separately from "
+                       "direct evidence. Section counts report omissions and pagination.",
+     {"type": "object", "properties": {
+         "variable": {"type": "string", "description": "Exact path, e.g. hnb_d%denit"},
+         "section": {"type": "string", "enum": list(TRACE_SECTIONS),
+                     "description": "Optional section to return. Default returns all sections."},
+         "offset": {"type": "integer", "minimum": 0, "default": 0,
+                    "description": "Next offset from a section's counts. Requires section when nonzero."},
+         "limit": {"type": "integer", "minimum": 1, "maximum": TRACE_MAX_LIMIT,
+                   "default": TRACE_DEFAULT_LIMIT, "description": "Maximum rows per returned section."},
+     }, "required": ["variable"]}, t_trace_variable),
+    ("batch", "Run up to eight independent indexed source lookups in request order. "
+              "Each result has its own error or payload and any scanner advisories. "
+              "Oversized items return an explicit error. The response is structured "
+              "JSON in all modes. Batch, read_output and trace_variable are unavailable "
+              "inside batch; call them directly.",
+     {"type": "object", "properties": {"calls": {
+         "type": "array", "minItems": 1, "maxItems": BATCH_MAX_CALLS,
+         "items": {"type": "object", "properties": {
+             "name": {"type": "string", "enum": sorted(BATCH_SOURCE_TOOLS)},
+             "arguments": {"type": "object", "description": "Arguments for this source tool"},
+         }, "required": ["name"], "additionalProperties": False},
+     }}, "required": ["calls"], "additionalProperties": False}, t_batch),
 ]
 
 
@@ -562,6 +737,12 @@ def render_compact(payload: Any) -> str:
     return str(payload)
 
 
+def _render_file_io_summary(payload: dict) -> str:
+    header = {key: value for key, value in payload.items() if key not in {"operations", "locations"}}
+    return "\n".join(render_compact(part) for part in
+                     (header, payload["operations"], payload["locations"]) if part)
+
+
 def handle(index: SourceIndex, request: dict, compact: bool,
            source_note: str | None = None) -> dict | None:
     """Turn one JSON-RPC request into a response, or None for a notification."""
@@ -607,12 +788,15 @@ def handle(index: SourceIndex, request: dict, compact: bool,
                 "jsonrpc": "2.0", "id": rid,
                 "error": {"code": INVALID_PARAMS, "message": detail},
             }
-        text = (render_compact(payload) if compact
-                else json.dumps(payload, separators=(",", ":")))
+        file_summary = name == "file_io" and args.get("summary") is True
+        if not compact or name in {"batch", "trace_variable"}:
+            text = json.dumps(payload, separators=(",", ":"))
+        elif file_summary:
+            text = _render_file_io_summary(payload)
+        else:
+            text = render_compact(payload)
         content = [{"type": "text", "text": text}]
-        warning_rows = _warning_rows(
-            index, _procedures_in_payload(name, args, payload)
-        )
+        warning_rows = [] if name == "batch" else _tool_warnings(index, name, args, payload)
         if warning_rows:
             warning_payload = {"scanner_warnings": warning_rows}
             warning_text = (

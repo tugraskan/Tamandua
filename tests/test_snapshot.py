@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -42,6 +43,7 @@ from tamandua.index import (
     save_snapshot,
 )
 from tamandua.index.snapshot import rhs_matches_snapshot, rhs_path_for
+from tamandua.mcp.server import t_writers
 
 REAL_SOURCE = Path(os.environ.get("SWATPLUS_SOURCE", "/workspace/swatplus-62.0.0"))
 CORPUS = os.environ.get("SWATPLUS_REFERENCE_CORPUS")
@@ -283,6 +285,23 @@ def test_mismatched_rhs_is_rejected(index, tmp_path):
 
     with pytest.raises(IndexError_, match="does not match the base facts"):
         load_snapshot(facts)
+
+
+def test_rhs_must_share_the_index_version_for_logical_if_writers(index, tmp_path):
+    rhs = save_rhs(index, tmp_path / "swatplus-rhs.json")
+    payload = json.loads(rhs.read_text(encoding="utf-8"))
+    del payload["index_format"]  # old sidecar format, same source and parser
+    rhs.write_text(json.dumps(payload), encoding="utf-8")
+
+    index.provenance = replace(index.provenance, format_version=INDEX_FORMAT_VERSION)
+    facts = save_snapshot(index, tmp_path / "swatplus-facts.json")
+    assert not rhs_matches_snapshot(rhs, facts)
+    with pytest.raises(IndexError_, match="different index format"):
+        load_snapshot(facts)
+
+    save_rhs(index, rhs)
+    assert rhs_matches_snapshot(rhs, facts)
+    assert load_snapshot(facts).provenance.logical_if_writers_indexed
 
 
 def test_round_trip_preserves_io_including_null_unit_and_empty_fields(index, tmp_path):
@@ -561,17 +580,26 @@ def test_the_bundled_snapshot_answers_with_an_expression():
 
 
 def test_the_bundled_snapshot_is_the_current_format():
-    """A format-1 snapshot still loads, so staleness has to be asserted.
-
-    The shipped file sat at format 1 through a format-2 release: it loaded
-    without complaint while silently missing every procedure's arguments,
-    locals and uses, and every loop's index and end line.
-    """
+    """Loading an older snapshot must not mask an outdated release bundle."""
     payload = json.loads(_bundled(FACTS_NAME).read_text(encoding="utf-8"))
     assert str(payload["snapshot_format"]) == SNAPSHOT_FORMAT, (
         "the bundled snapshot predates the current format; rebuild it with "
         "`swatplus-build` where a SWAT+ checkout and the parser are present")
-    assert str(payload["index_format"]) == INDEX_FORMAT_VERSION
+    assert str(payload["index_format"]) == payload["provenance"]["format_version"] == INDEX_FORMAT_VERSION
+    index = load_snapshot(_bundled(FACTS_NAME))
+    result = t_writers(index, "pco%int_day")
+    assert "coverage_note" not in result
+    assert any(row["at"] == "basin_print_codes_read:789" and "pco%int_day = 1" in row["expression"]
+               for row in result["assignments"])
+    status, regions, _ = index.context_at("basin_print_codes_read", 789)
+    assert status == "available"
+    assert any(region.kind == "logical if" and region.line == 789 for region in regions)
+
+
+def test_legacy_writer_coverage_is_explicit(index):
+    index.provenance = replace(index.provenance, format_version="6")
+    result = t_writers(index, "pco%int_day")
+    assert "omit logical IF assignments" in result["coverage_note"]
 
 
 def test_the_bundled_snapshot_carries_module_variables():

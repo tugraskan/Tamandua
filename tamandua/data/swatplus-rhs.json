@@ -1099,6 +1099,11 @@
     "line": 95,
     "procedure": "sq_greenampt",
     "raw": "adj_hc = (56.82 * soil(j)%phys(1)%k ** 0.286) / (1. + 0.051 * Exp(0.062 * cnday(j))) - 2."
+   },
+   {
+    "line": 96,
+    "procedure": "sq_greenampt",
+    "raw": "if (adj_hc <= 0.) adj_hc = 0.001"
    }
   ],
   "aet": [
@@ -1215,6 +1220,11 @@
     "line": 87,
     "procedure": "varinit",
     "raw": "albday = 0."
+   },
+   {
+    "line": 30,
+    "procedure": "albedo",
+    "raw": "if (pcom(j)%lai_sum > 0.) albday = .23 * (1. - eaj) + soil(j)%ly(1)%alb * eaj"
    }
   ],
   "alg_m": [
@@ -1271,6 +1281,11 @@
     "line": 217,
     "procedure": "ch_watqual4",
     "raw": "alg_set = 0."
+   },
+   {
+    "line": 218,
+    "procedure": "ch_watqual4",
+    "raw": "if (rchdep > 0.001) alg_set = Theta (ch_nut(jnut)%rs1, thrs1, wtmp) / rchdep"
    }
   ],
   "algcon": [
@@ -1290,6 +1305,16 @@
     "line": 220,
     "procedure": "ch_watqual4",
     "raw": "algcon_out = wq_semianalyt (tday, rt_delt, alg_m, -alg_set, algcon, algin)"
+   },
+   {
+    "line": 222,
+    "procedure": "ch_watqual4",
+    "raw": "if (algcon_out < 1.e-6) algcon_out = 0."
+   },
+   {
+    "line": 223,
+    "procedure": "ch_watqual4",
+    "raw": "if (algcon_out > 5000.) algcon_out = 5000."
    }
   ],
   "algi": [
@@ -2946,6 +2971,16 @@
     "line": 97,
     "procedure": "nut_pminrl2",
     "raw": "arate = vara * (1) ** varb"
+   },
+   {
+    "line": 100,
+    "procedure": "nut_pminrl2",
+    "raw": "if (arate > 0.5) arate  = 0.5"
+   },
+   {
+    "line": 101,
+    "procedure": "nut_pminrl2",
+    "raw": "if (arate < 0.1) arate  = 0.1"
    }
   ],
   "arc_len": [
@@ -3053,6 +3088,16 @@
     "line": 124,
     "procedure": "nut_pminrl2",
     "raw": "as_p_coeff = 0.0023 * soil(j)%ly(l)%cal + 0.005"
+   },
+   {
+    "line": 125,
+    "procedure": "nut_pminrl2",
+    "raw": "if (as_p_coeff > 0.05) as_p_coeff = 0.05"
+   },
+   {
+    "line": 126,
+    "procedure": "nut_pminrl2",
+    "raw": "if (as_p_coeff < 0.002) as_p_coeff = 0.002"
    }
   ],
   "asaltb_a%salt%conc": [
@@ -3627,6 +3672,16 @@
     "line": 70,
     "procedure": "atri",
     "raw": "atri = atri * at2 / amn"
+   },
+   {
+    "line": 72,
+    "procedure": "atri",
+    "raw": "if (atri >= 1.0) atri = 0.99"
+   },
+   {
+    "line": 73,
+    "procedure": "atri",
+    "raw": "if (atri <= 0.0) atri = 0.001"
    }
   ],
   "avail": [
@@ -4929,6 +4984,26 @@
     "line": 307,
     "procedure": "res_hydro",
     "raw": "beta                 = dtbl_res(id)%act(iac)%const2"
+   },
+   {
+    "line": 72,
+    "procedure": "regres",
+    "raw": "if (k==1) beta = bcod"
+   },
+   {
+    "line": 73,
+    "procedure": "regres",
+    "raw": "if (k==2) beta = bsus"
+   },
+   {
+    "line": 74,
+    "procedure": "regres",
+    "raw": "if (k==3) beta = btn"
+   },
+   {
+    "line": 75,
+    "procedure": "regres",
+    "raw": "if (k==4) beta = btp"
    }
   ],
   "bf_flow": [
@@ -5023,6 +5098,11 @@
     "line": 107,
     "procedure": "mgt_newtillmix_cswat0",
     "raw": "bio_mix_event = .false."
+   },
+   {
+    "line": 102,
+    "procedure": "mgt_newtillmix_cswat1",
+    "raw": "if (bmix == 0.) bio_mix_event = .false."
    }
   ],
   "bioday": [
@@ -5035,6 +5115,11 @@
     "line": 88,
     "procedure": "varinit",
     "raw": "bioday = 0."
+   },
+   {
+    "line": 66,
+    "procedure": "pl_biomass_gro",
+    "raw": "if (bioday < 0.) bioday = 0."
    }
   ],
   "biom": [
@@ -5413,6 +5498,11 @@
     "line": 242,
     "procedure": "sep_biozone",
     "raw": "bod_rt = max(0.,sep(isep)%bod_dc * rtrate)"
+   },
+   {
+    "line": 243,
+    "procedure": "sep_biozone",
+    "raw": "if (bod_rt>4) bod_rt=4"
    }
   ],
   "bode": [
@@ -6080,6 +6170,25 @@
     "line": 384,
     "procedure": "cal_parm_select",
     "raw": "bsn_prm%adj_pkr = chg_par(bsn_prm%adj_pkr, chg_typ, chg_val, absmin, absmax)"
+   },
+   {
+    "line": 12,
+    "procedure": "basin_prm_default",
+    "raw": "if (bsn_prm%adj_pkr < 1.e-6) bsn_prm%adj_pkr = 1.0"
+   }
+  ],
+  "bsn_prm%bact_swf": [
+   {
+    "line": 35,
+    "procedure": "basin_prm_default",
+    "raw": "if (bsn_prm%bact_swf < 1.e-6) bsn_prm%bact_swf = 0.15"
+   }
+  ],
+  "bsn_prm%c_factor": [
+   {
+    "line": 49,
+    "procedure": "basin_prm_default",
+    "raw": "if (bsn_prm%c_factor < 1.e-6) bsn_prm%c_factor = 0."
    }
   ],
   "bsn_prm%cdn": [
@@ -6087,6 +6196,18 @@
     "line": 448,
     "procedure": "cal_parm_select",
     "raw": "bsn_prm%cdn = chg_par(bsn_prm%cdn, chg_typ, chg_val, absmin, absmax)"
+   },
+   {
+    "line": 33,
+    "procedure": "basin_prm_default",
+    "raw": "if (bsn_prm%cdn < 1.e-6) bsn_prm%cdn = 1.40"
+   }
+  ],
+  "bsn_prm%ch_d50": [
+   {
+    "line": 50,
+    "procedure": "basin_prm_default",
+    "raw": "if (bsn_prm%ch_d50 < 1.e-6) bsn_prm%ch_d50 = 0."
    }
   ],
   "bsn_prm%cmn": [
@@ -6094,6 +6215,25 @@
     "line": 404,
     "procedure": "cal_parm_select",
     "raw": "bsn_prm%cmn = chg_par(bsn_prm%cmn, chg_typ, chg_val, absmin, absmax)"
+   },
+   {
+    "line": 14,
+    "procedure": "basin_prm_default",
+    "raw": "if (bsn_prm%cmn < 1.e-6) bsn_prm%cmn = 0.0003"
+   }
+  ],
+  "bsn_prm%cn_froz": [
+   {
+    "line": 37,
+    "procedure": "basin_prm_default",
+    "raw": "if (bsn_prm%cn_froz < 1.e-6) bsn_prm%cn_froz = 0.000862"
+   }
+  ],
+  "bsn_prm%co2": [
+   {
+    "line": 51,
+    "procedure": "basin_prm_default",
+    "raw": "if (bsn_prm%co2 < 100.) bsn_prm%co2 = 400."
    }
   ],
   "bsn_prm%day_lag_mx": [
@@ -6103,6 +6243,13 @@
     "raw": "bsn_prm%day_lag_mx = 2"
    }
   ],
+  "bsn_prm%decr_min": [
+   {
+    "line": 40,
+    "procedure": "basin_prm_default",
+    "raw": "if (bsn_prm%decr_min < 1.e-6) bsn_prm%decr_min = 0.01"
+   }
+  ],
   "bsn_prm%dorm_hr": [
    {
     "line": 468,
@@ -6110,11 +6257,30 @@
     "raw": "bsn_prm%dorm_hr = chg_par(bsn_prm%dorm_hr, chg_typ, chg_val, absmin, absmax)"
    }
   ],
+  "bsn_prm%eros_expo": [
+   {
+    "line": 48,
+    "procedure": "basin_prm_default",
+    "raw": "if (bsn_prm%eros_expo < 1.e-6) bsn_prm%eros_expo = 0."
+   }
+  ],
+  "bsn_prm%eros_spl": [
+   {
+    "line": 46,
+    "procedure": "basin_prm_default",
+    "raw": "if (bsn_prm%eros_spl < 1.e-6) bsn_prm%eros_spl = 0."
+   }
+  ],
   "bsn_prm%evlai": [
    {
     "line": 396,
     "procedure": "cal_parm_select",
     "raw": "bsn_prm%evlai = chg_par(bsn_prm%evlai, chg_typ, chg_val, absmin, absmax)"
+   },
+   {
+    "line": 9,
+    "procedure": "basin_prm_default",
+    "raw": "if (bsn_prm%evlai < 1.e-6) bsn_prm%evlai = 3.0"
    }
   ],
   "bsn_prm%evrch": [
@@ -6122,6 +6288,11 @@
     "line": 392,
     "procedure": "cal_parm_select",
     "raw": "bsn_prm%evrch = chg_par(bsn_prm%evrch, chg_typ, chg_val, absmin, absmax)"
+   },
+   {
+    "line": 32,
+    "procedure": "basin_prm_default",
+    "raw": "if (bsn_prm%evrch < 1.e-6) bsn_prm%evrch = 0.60"
    }
   ],
   "bsn_prm%ffcb": [
@@ -6129,6 +6300,11 @@
     "line": 400,
     "procedure": "cal_parm_select",
     "raw": "bsn_prm%ffcb = chg_par(bsn_prm%ffcb, chg_typ, chg_val, absmin, absmax)"
+   },
+   {
+    "line": 10,
+    "procedure": "basin_prm_default",
+    "raw": "if (bsn_prm%ffcb < 1.e-6) bsn_prm%ffcb = 0."
    }
   ],
   "bsn_prm%msk_co1": [
@@ -6136,6 +6312,11 @@
     "line": 432,
     "procedure": "cal_parm_select",
     "raw": "bsn_prm%msk_co1= chg_par(bsn_prm%msk_co1, chg_typ, chg_val, absmin, absmax)"
+   },
+   {
+    "line": 25,
+    "procedure": "basin_prm_default",
+    "raw": "if (bsn_prm%msk_co1 < 1.e-6) bsn_prm%msk_co1 = 0.75"
    }
   ],
   "bsn_prm%msk_co2": [
@@ -6143,6 +6324,11 @@
     "line": 436,
     "procedure": "cal_parm_select",
     "raw": "bsn_prm%msk_co2 = chg_par(bsn_prm%msk_co2, chg_typ, chg_val, absmin, absmax)"
+   },
+   {
+    "line": 27,
+    "procedure": "basin_prm_default",
+    "raw": "if (bsn_prm%msk_co2 < 1.e-6) bsn_prm%msk_co2 = 0.25"
    }
   ],
   "bsn_prm%msk_x": [
@@ -6155,6 +6341,11 @@
     "line": 444,
     "procedure": "cal_parm_select",
     "raw": "bsn_prm%msk_x = chg_par(bsn_prm%nperco_lchtile, chg_typ, chg_val, absmin, absmax)"
+   },
+   {
+    "line": 28,
+    "procedure": "basin_prm_default",
+    "raw": "if (bsn_prm%msk_x < 1.e-6) bsn_prm%msk_x = 0.20"
    }
   ],
   "bsn_prm%n_updis": [
@@ -6162,6 +6353,18 @@
     "line": 460,
     "procedure": "cal_parm_select",
     "raw": "bsn_prm%n_updis = chg_par(bsn_prm%n_updis, chg_typ, chg_val, absmin, absmax)"
+   },
+   {
+    "line": 15,
+    "procedure": "basin_prm_default",
+    "raw": "if (bsn_prm%n_updis < 1.e-6) bsn_prm%n_updis = 20.0"
+   }
+  ],
+  "bsn_prm%nfixmx": [
+   {
+    "line": 39,
+    "procedure": "basin_prm_default",
+    "raw": "if (bsn_prm%nfixmx < 1.e-6) bsn_prm%nfixmx = 20.0"
    }
   ],
   "bsn_prm%nperco": [
@@ -6169,6 +6372,25 @@
     "line": 408,
     "procedure": "cal_parm_select",
     "raw": "bsn_prm%nperco = chg_par(bsn_prm%nperco, chg_typ, chg_val, absmin, absmax)"
+   },
+   {
+    "line": 17,
+    "procedure": "basin_prm_default",
+    "raw": "if (bsn_prm%nperco < 1.e-6) bsn_prm%nperco = 0.1"
+   }
+  ],
+  "bsn_prm%nperco_lchtile": [
+   {
+    "line": 30,
+    "procedure": "basin_prm_default",
+    "raw": "if (bsn_prm%nperco_lchtile < 1.e-6) bsn_prm%nperco_lchtile = 0.50"
+   }
+  ],
+  "bsn_prm%p_updis": [
+   {
+    "line": 16,
+    "procedure": "basin_prm_default",
+    "raw": "if (bsn_prm%p_updis < 1.e-6) bsn_prm%p_updis = 20.0"
    }
   ],
   "bsn_prm%percop": [
@@ -6176,6 +6398,11 @@
     "line": 428,
     "procedure": "cal_parm_select",
     "raw": "bsn_prm%percop = chg_par(bsn_prm%percop, chg_typ, chg_val, absmin, absmax)"
+   },
+   {
+    "line": 24,
+    "procedure": "basin_prm_default",
+    "raw": "if (bsn_prm%percop < 1.e-6) bsn_prm%percop = 0.5"
    }
   ],
   "bsn_prm%petco_pmpt": [
@@ -6183,6 +6410,11 @@
     "line": 44,
     "procedure": "basin_prm_default",
     "raw": "bsn_prm%petco_pmpt = (100. + bsn_prm%petco_pmpt) / 100."
+   },
+   {
+    "line": 43,
+    "procedure": "basin_prm_default",
+    "raw": "if (bsn_prm%petco_pmpt < 0.5 .and. bsn_prm%petco_pmpt > 0.) bsn_prm%petco_pmpt = 0.0"
    }
   ],
   "bsn_prm%phoskd": [
@@ -6190,6 +6422,11 @@
     "line": 416,
     "procedure": "cal_parm_select",
     "raw": "bsn_prm%phoskd = chg_par(bsn_prm%phoskd, chg_typ, chg_val, absmin, absmax)"
+   },
+   {
+    "line": 21,
+    "procedure": "basin_prm_default",
+    "raw": "if (bsn_prm%phoskd < 1.e-6) bsn_prm%phoskd = 175.0"
    }
   ],
   "bsn_prm%plaps": [
@@ -6204,6 +6441,11 @@
     "line": 412,
     "procedure": "cal_parm_select",
     "raw": "bsn_prm%pperco = chg_par(bsn_prm%pperco, chg_typ, chg_val, absmin, absmax)"
+   },
+   {
+    "line": 19,
+    "procedure": "basin_prm_default",
+    "raw": "if (bsn_prm%pperco < 1.e-6) bsn_prm%pperco = 10.0"
    }
   ],
   "bsn_prm%prf": [
@@ -6211,6 +6453,11 @@
     "line": 388,
     "procedure": "cal_parm_select",
     "raw": "bsn_prm%prf = chg_par(bsn_prm%prf, chg_typ, chg_val, absmin, absmax)"
+   },
+   {
+    "line": 13,
+    "procedure": "basin_prm_default",
+    "raw": "if (bsn_prm%prf < 1.e-6) bsn_prm%prf = 1.0"
    }
   ],
   "bsn_prm%psp": [
@@ -6218,6 +6465,18 @@
     "line": 420,
     "procedure": "cal_parm_select",
     "raw": "bsn_prm%psp = chg_par(bsn_prm%psp, chg_typ, chg_val, absmin, absmax)"
+   },
+   {
+    "line": 22,
+    "procedure": "basin_prm_default",
+    "raw": "if (bsn_prm%psp < 1.e-6) bsn_prm%psp = 0.40"
+   }
+  ],
+  "bsn_prm%rill_mult": [
+   {
+    "line": 47,
+    "procedure": "basin_prm_default",
+    "raw": "if (bsn_prm%rill_mult < 1.e-6) bsn_prm%rill_mult = 0."
    }
   ],
   "bsn_prm%rsd_covco": [
@@ -6225,6 +6484,11 @@
     "line": 464,
     "procedure": "cal_parm_select",
     "raw": "bsn_prm%rsd_covco = chg_par(bsn_prm%rsd_covco, chg_typ, chg_val, absmin, absmax)"
+   },
+   {
+    "line": 41,
+    "procedure": "basin_prm_default",
+    "raw": "if (bsn_prm%rsd_covco < 1.e-6) bsn_prm%rsd_covco = 0.75"
    }
   ],
   "bsn_prm%rsdco": [
@@ -6232,6 +6496,11 @@
     "line": 424,
     "procedure": "cal_parm_select",
     "raw": "bsn_prm%rsdco = chg_par(bsn_prm%rsdco, chg_typ, chg_val, absmin, absmax)"
+   },
+   {
+    "line": 23,
+    "procedure": "basin_prm_default",
+    "raw": "if (bsn_prm%rsdco < 1.e-6) bsn_prm%rsdco = 0.05"
    }
   ],
   "bsn_prm%sdnco": [
@@ -6239,6 +6508,11 @@
     "line": 456,
     "procedure": "cal_parm_select",
     "raw": "bsn_prm%sdnco = chg_par(bsn_prm%sdnco, chg_typ, chg_val, absmin, absmax)"
+   },
+   {
+    "line": 34,
+    "procedure": "basin_prm_default",
+    "raw": "if (bsn_prm%sdnco < 1.e-6) bsn_prm%sdnco = 1.30"
    }
   ],
   "bsn_prm%surlag": [
@@ -6246,6 +6520,11 @@
     "line": 377,
     "procedure": "cal_parm_select",
     "raw": "bsn_prm%surlag = chg_par(bsn_prm%surlag, chg_typ, chg_val, absmin, absmax)"
+   },
+   {
+    "line": 11,
+    "procedure": "basin_prm_default",
+    "raw": "if (bsn_prm%surlag < 1.e-6) bsn_prm%surlag = 4.0"
    }
   ],
   "bsn_prm%tb_adj": [
@@ -6253,6 +6532,11 @@
     "line": 452,
     "procedure": "cal_parm_select",
     "raw": "bsn_prm%tb_adj = chg_par(bsn_prm%tb_adj, chg_typ, chg_val, absmin, absmax)"
+   },
+   {
+    "line": 36,
+    "procedure": "basin_prm_default",
+    "raw": "if (bsn_prm%tb_adj < 1.e-6) bsn_prm%tb_adj = 0."
    }
   ],
   "bsn_prm%tlaps": [
@@ -6260,6 +6544,20 @@
     "line": 373,
     "procedure": "cal_parm_select",
     "raw": "bsn_prm%tlaps = chg_par(bsn_prm%tlaps, chg_typ, chg_val, absmin, absmax)"
+   }
+  ],
+  "bsn_prm%uhalpha": [
+   {
+    "line": 45,
+    "procedure": "basin_prm_default",
+    "raw": "if (bsn_prm%uhalpha < 1.e-6) bsn_prm%uhalpha = 1.0"
+   }
+  ],
+  "bsn_prm%urb_init_abst": [
+   {
+    "line": 42,
+    "procedure": "basin_prm_default",
+    "raw": "if (bsn_prm%urb_init_abst < 1.e-6) bsn_prm%urb_init_abst = 0."
    }
   ],
   "bsn_sedbud%ch_ebank_t": [
@@ -6398,6 +6696,26 @@
     "line": 33,
     "procedure": "zero0",
     "raw": "bss = 0."
+   },
+   {
+    "line": 56,
+    "procedure": "swr_substor",
+    "raw": "if (bss(1,j) < 1.e-6) bss(1,j) = 0.0"
+   },
+   {
+    "line": 57,
+    "procedure": "swr_substor",
+    "raw": "if (bss(2,j) < 1.e-6) bss(2,j) = 0.0"
+   },
+   {
+    "line": 58,
+    "procedure": "swr_substor",
+    "raw": "if (bss(3,j) < 1.e-6) bss(3,j) = 0.0"
+   },
+   {
+    "line": 59,
+    "procedure": "swr_substor",
+    "raw": "if (bss(4,j) < 1.e-6) bss(4,j) = 0.0"
    }
   ],
   "bss_ex": [
@@ -8955,6 +9273,11 @@
     "line": 119,
     "procedure": "cal_conditions",
     "raw": "cal_lyr2 = Min (cal_lyr2, soil(ielem)%nly)"
+   },
+   {
+    "line": 118,
+    "procedure": "cal_conditions",
+    "raw": "if (cal_lyr2 <= 0) cal_lyr2 = soil(ielem)%nly"
    }
   ],
   "cal_sim": [
@@ -9102,6 +9425,13 @@
     "line": 529,
     "procedure": "calsoft_plant",
     "raw": "cal_sim = \" harvest index adj \""
+   }
+  ],
+  "cal_soft": [
+   {
+    "line": 39,
+    "procedure": "calsoft_read_codes",
+    "raw": "if (cal_codes%hyd_hru /= \"n\" .or. cal_codes%hyd_hrul == \"y\".or. cal_codes%plt == \"y\" .or. cal_codes%sed == \"y\" .or. cal_codes%nut == \"y\" .or. cal_codes%chsed == \"y\" .or. cal_codes%chnut == \"y\" .or. cal_codes%res == \"y\") cal_soft = \"y\""
    }
   ],
   "cal_upd%num": [
@@ -9581,6 +9911,11 @@
     "line": 140,
     "procedure": "carbon_bsn_read",
     "raw": "carbdb(layer_id)%hp_rate         = r_hp_rate"
+   },
+   {
+    "line": 512,
+    "procedure": "cal_parm_select",
+    "raw": "if (ly >= 1 .and. ly <= size(carbdb)) carbdb(ly)%hp_rate = chg_par(carbdb(ly)%hp_rate, chg_typ, chg_val, absmin, absmax)"
    }
   ],
   "carbdb%hs_hp": [
@@ -9588,6 +9923,11 @@
     "line": 146,
     "procedure": "carbon_bsn_read",
     "raw": "carbdb(layer_id)%hs_hp           = r_hs_hp"
+   },
+   {
+    "line": 524,
+    "procedure": "cal_parm_select",
+    "raw": "if (ly >= 1 .and. ly <= size(carbdb)) carbdb(ly)%hs_hp = chg_par(carbdb(ly)%hs_hp, chg_typ, chg_val, absmin, absmax)"
    }
   ],
   "carbdb%hs_rate": [
@@ -9595,6 +9935,11 @@
     "line": 141,
     "procedure": "carbon_bsn_read",
     "raw": "carbdb(layer_id)%hs_rate         = r_hs_rate"
+   },
+   {
+    "line": 514,
+    "procedure": "cal_parm_select",
+    "raw": "if (ly >= 1 .and. ly <= size(carbdb)) carbdb(ly)%hs_rate = chg_par(carbdb(ly)%hs_rate, chg_typ, chg_val, absmin, absmax)"
    }
   ],
   "carbdb%meta_rate": [
@@ -9602,6 +9947,11 @@
     "line": 143,
     "procedure": "carbon_bsn_read",
     "raw": "carbdb(layer_id)%meta_rate       = r_meta_rate"
+   },
+   {
+    "line": 518,
+    "procedure": "cal_parm_select",
+    "raw": "if (ly >= 1 .and. ly <= size(carbdb)) carbdb(ly)%meta_rate = chg_par(carbdb(ly)%meta_rate, chg_typ, chg_val, absmin, absmax)"
    }
   ],
   "carbdb%microb_rate": [
@@ -9609,6 +9959,11 @@
     "line": 142,
     "procedure": "carbon_bsn_read",
     "raw": "carbdb(layer_id)%microb_rate     = r_microb_rate"
+   },
+   {
+    "line": 516,
+    "procedure": "cal_parm_select",
+    "raw": "if (ly >= 1 .and. ly <= size(carbdb)) carbdb(ly)%microb_rate = chg_par(carbdb(ly)%microb_rate, chg_typ, chg_val, absmin, absmax)"
    }
   ],
   "carbdb%microb_top_rate": [
@@ -9616,6 +9971,11 @@
     "line": 145,
     "procedure": "carbon_bsn_read",
     "raw": "carbdb(layer_id)%microb_top_rate = r_microb_top_rate"
+   },
+   {
+    "line": 522,
+    "procedure": "cal_parm_select",
+    "raw": "if (ly >= 1 .and. ly <= size(carbdb)) carbdb(ly)%microb_top_rate = chg_par(carbdb(ly)%microb_top_rate, chg_typ, chg_val, absmin, absmax)"
    }
   ],
   "carbdb%str_rate": [
@@ -9623,6 +9983,11 @@
     "line": 144,
     "procedure": "carbon_bsn_read",
     "raw": "carbdb(layer_id)%str_rate        = r_str_rate"
+   },
+   {
+    "line": 520,
+    "procedure": "cal_parm_select",
+    "raw": "if (ly >= 1 .and. ly <= size(carbdb)) carbdb(ly)%str_rate = chg_par(carbdb(ly)%str_rate, chg_typ, chg_val, absmin, absmax)"
    }
   ],
   "carbon_lyr": [
@@ -9679,6 +10044,16 @@
     "line": 27,
     "procedure": "output_landscape_init",
     "raw": "cb_n_layers = 0"
+   },
+   {
+    "line": 29,
+    "procedure": "output_landscape_init",
+    "raw": "if (soil(jhru)%nly > cb_n_layers) cb_n_layers = soil(jhru)%nly"
+   },
+   {
+    "line": 31,
+    "procedure": "output_landscape_init",
+    "raw": "if (cb_n_layers < 1) cb_n_layers = 7"
    }
   ],
   "cb_n_layers_explicit": [
@@ -10349,6 +10724,11 @@
     "line": 2188,
     "procedure": "gwflow_read",
     "raw": "cell_num = hru_cells(k,i)"
+   },
+   {
+    "line": 1978,
+    "procedure": "gwflow_read",
+    "raw": "if(grid_type == \"structured\") cell_num = cell_id_list(cell_num)"
    }
   ],
   "cell_rech_heat": [
@@ -10734,6 +11114,16 @@
     "line": 290,
     "procedure": "ch_rtday",
     "raw": "ch(jrch)%rchstor = 0."
+   },
+   {
+    "line": 215,
+    "procedure": "ch_rtday",
+    "raw": "if (ch(jrch)%rchstor < 0.0) ch(jrch)%rchstor = 0.0"
+   },
+   {
+    "line": 297,
+    "procedure": "ch_rtday",
+    "raw": "if (ch(jrch)%rchstor < 0.) ch(jrch)%rchstor = 0."
    }
   ],
   "ch%vel_chan": [
@@ -11820,6 +12210,46 @@
     "raw": "ch_hyd(ich)%alpha_bnk = Exp(-ch_hyd(ich)%alpha_bnk)"
    }
   ],
+  "ch_hyd%l": [
+   {
+    "line": 56,
+    "procedure": "ch_read_hyd",
+    "raw": "if (ch_hyd(ich)%l <= 0.) ch_hyd(ich)%l = .0010"
+   }
+  ],
+  "ch_hyd%n": [
+   {
+    "line": 54,
+    "procedure": "ch_read_hyd",
+    "raw": "if (ch_hyd(ich)%n <= 0.01) ch_hyd(ich)%n = .01"
+   },
+   {
+    "line": 55,
+    "procedure": "ch_read_hyd",
+    "raw": "if (ch_hyd(ich)%n >= 0.70) ch_hyd(ich)%n = 0.70"
+   }
+  ],
+  "ch_hyd%s": [
+   {
+    "line": 53,
+    "procedure": "ch_read_hyd",
+    "raw": "if (ch_hyd(ich)%s <= 0.) ch_hyd(ich)%s = .0001"
+   }
+  ],
+  "ch_hyd%side": [
+   {
+    "line": 58,
+    "procedure": "ch_read_hyd",
+    "raw": "if (ch_hyd(ich)%side <= 1.e-6) ch_hyd(ich)%side = 2.0"
+   }
+  ],
+  "ch_hyd%wdr": [
+   {
+    "line": 57,
+    "procedure": "ch_read_hyd",
+    "raw": "if (ch_hyd(ich)%wdr <= 0.) ch_hyd(ich)%wdr = 3.5"
+   }
+  ],
   "ch_in_a": [
    {
     "line": 80,
@@ -12040,6 +12470,55 @@
     "raw": "ch_n = hru(ihru)%luse%ovn"
    }
   ],
+  "ch_nut%ai0": [
+   {
+    "line": 64,
+    "procedure": "ch_read_nut",
+    "raw": "if (ch_nut(ich)%ai0 <= 0.) ch_nut(ich)%ai0 = 50."
+   }
+  ],
+  "ch_nut%ai1": [
+   {
+    "line": 65,
+    "procedure": "ch_read_nut",
+    "raw": "if (ch_nut(ich)%ai1 <= 0.) ch_nut(ich)%ai1 = 0.08"
+   }
+  ],
+  "ch_nut%ai2": [
+   {
+    "line": 66,
+    "procedure": "ch_read_nut",
+    "raw": "if (ch_nut(ich)%ai2 <= 0.) ch_nut(ich)%ai2 = 0.015"
+   }
+  ],
+  "ch_nut%ai3": [
+   {
+    "line": 67,
+    "procedure": "ch_read_nut",
+    "raw": "if (ch_nut(ich)%ai3 <= 0.) ch_nut(ich)%ai3 = 1.60"
+   }
+  ],
+  "ch_nut%ai4": [
+   {
+    "line": 68,
+    "procedure": "ch_read_nut",
+    "raw": "if (ch_nut(ich)%ai4 <= 0.) ch_nut(ich)%ai4 = 2.0"
+   }
+  ],
+  "ch_nut%ai5": [
+   {
+    "line": 69,
+    "procedure": "ch_read_nut",
+    "raw": "if (ch_nut(ich)%ai5 <= 0.) ch_nut(ich)%ai5 = 3.5"
+   }
+  ],
+  "ch_nut%ai6": [
+   {
+    "line": 70,
+    "procedure": "ch_read_nut",
+    "raw": "if (ch_nut(ich)%ai6 <= 0.) ch_nut(ich)%ai6 = 1.07"
+   }
+  ],
   "ch_nut%bc1": [
    {
     "line": 617,
@@ -12050,6 +12529,11 @@
     "line": 120,
     "procedure": "ch_read_nut",
     "raw": "ch_nut(ich)%bc1 = ch_nut(ich)%bc1 / real(time%step)"
+   },
+   {
+    "line": 104,
+    "procedure": "ch_read_nut",
+    "raw": "if (ch_nut(ich)%bc1 <= 0.) ch_nut(ich)%bc1 = 0.55"
    }
   ],
   "ch_nut%bc2": [
@@ -12062,6 +12546,11 @@
     "line": 121,
     "procedure": "ch_read_nut",
     "raw": "ch_nut(ich)%bc2 = ch_nut(ich)%bc2 / real(time%step)"
+   },
+   {
+    "line": 105,
+    "procedure": "ch_read_nut",
+    "raw": "if (ch_nut(ich)%bc2 <= 0.) ch_nut(ich)%bc2 = 1.1"
    }
   ],
   "ch_nut%bc3": [
@@ -12074,6 +12563,11 @@
     "line": 122,
     "procedure": "ch_read_nut",
     "raw": "ch_nut(ich)%bc3 = ch_nut(ich)%bc3 / real(time%step)"
+   },
+   {
+    "line": 106,
+    "procedure": "ch_read_nut",
+    "raw": "if (ch_nut(ich)%bc3 <= 0.) ch_nut(ich)%bc3 = 0.21"
    }
   ],
   "ch_nut%bc4": [
@@ -12086,6 +12580,18 @@
     "line": 123,
     "procedure": "ch_read_nut",
     "raw": "ch_nut(ich)%bc4 = ch_nut(ich)%bc4 / real(time%step)"
+   },
+   {
+    "line": 107,
+    "procedure": "ch_read_nut",
+    "raw": "if (ch_nut(ich)%bc4 <= 0.) ch_nut(ich)%bc4 = 0.35"
+   }
+  ],
+  "ch_nut%igropt": [
+   {
+    "line": 63,
+    "procedure": "ch_read_nut",
+    "raw": "if (ch_nut(ich)%igropt <= 0) ch_nut(ich)%igropt = 2"
    }
   ],
   "ch_nut%k_l": [
@@ -12093,6 +12599,53 @@
     "line": 83,
     "procedure": "ch_read_nut",
     "raw": "ch_nut(ich)%k_l = ch_nut(ich)%k_l * 1.e-3 * 60."
+   },
+   {
+    "line": 74,
+    "procedure": "ch_read_nut",
+    "raw": "if (ch_nut(ich)%k_l <= 0.) ch_nut(ich)%k_l = 0.75"
+   }
+  ],
+  "ch_nut%k_n": [
+   {
+    "line": 75,
+    "procedure": "ch_read_nut",
+    "raw": "if (ch_nut(ich)%k_n <= 0.) ch_nut(ich)%k_n = 0.02"
+   }
+  ],
+  "ch_nut%k_p": [
+   {
+    "line": 76,
+    "procedure": "ch_read_nut",
+    "raw": "if (ch_nut(ich)%k_p <= 0.) ch_nut(ich)%k_p = 0.025"
+   }
+  ],
+  "ch_nut%lambda0": [
+   {
+    "line": 77,
+    "procedure": "ch_read_nut",
+    "raw": "if (ch_nut(ich)%lambda0 <= 0.) ch_nut(ich)%lambda0 = 1.0"
+   }
+  ],
+  "ch_nut%lambda1": [
+   {
+    "line": 78,
+    "procedure": "ch_read_nut",
+    "raw": "if (ch_nut(ich)%lambda1 <= 0.) ch_nut(ich)%lambda1 = 0.03"
+   }
+  ],
+  "ch_nut%lambda2": [
+   {
+    "line": 79,
+    "procedure": "ch_read_nut",
+    "raw": "if (ch_nut(ich)%lambda2 <= 0.) ch_nut(ich)%lambda2 = 0.054"
+   }
+  ],
+  "ch_nut%lao": [
+   {
+    "line": 62,
+    "procedure": "ch_read_nut",
+    "raw": "if (ch_nut(ich)%lao <= 0) ch_nut(ich)%lao = 2"
    }
   ],
   "ch_nut%mumax": [
@@ -12105,6 +12658,18 @@
     "line": 87,
     "procedure": "ch_read_nut",
     "raw": "ch_nut(ich)%mumax = ch_nut(ich)%mumax / real(time%step)"
+   },
+   {
+    "line": 71,
+    "procedure": "ch_read_nut",
+    "raw": "if (ch_nut(ich)%mumax <= 0.) ch_nut(ich)%mumax = 2.0"
+   }
+  ],
+  "ch_nut%p_n": [
+   {
+    "line": 80,
+    "procedure": "ch_read_nut",
+    "raw": "if (ch_nut(ich)%p_n <= 0.) ch_nut(ich)%p_n = 0.5"
    }
   ],
   "ch_nut%rhoq": [
@@ -12112,6 +12677,11 @@
     "line": 88,
     "procedure": "ch_read_nut",
     "raw": "ch_nut(ich)%rhoq = ch_nut(ich)%rhoq / real(time%step)"
+   },
+   {
+    "line": 72,
+    "procedure": "ch_read_nut",
+    "raw": "if (ch_nut(ich)%rhoq <= 0.) ch_nut(ich)%rhoq = 2.5"
    }
   ],
   "ch_nut%rk1": [
@@ -12124,6 +12694,11 @@
     "line": 116,
     "procedure": "ch_read_nut",
     "raw": "ch_nut(ich)%rk1 = ch_nut(ich)%rk1 / real(time%step)"
+   },
+   {
+    "line": 99,
+    "procedure": "ch_read_nut",
+    "raw": "if (ch_nut(ich)%rk1 <= 0.) ch_nut(ich)%rk1 = 1.71"
    }
   ],
   "ch_nut%rk2": [
@@ -12136,6 +12711,11 @@
     "line": 117,
     "procedure": "ch_read_nut",
     "raw": "ch_nut(ich)%rk2 = ch_nut(ich)%rk2 / real(time%step)"
+   },
+   {
+    "line": 100,
+    "procedure": "ch_read_nut",
+    "raw": "if (ch_nut(ich)%rk2 <= 0.) ch_nut(ich)%rk2 = 1.0"
    }
   ],
   "ch_nut%rk3": [
@@ -12160,6 +12740,18 @@
     "line": 119,
     "procedure": "ch_read_nut",
     "raw": "ch_nut(ich)%rk4 = ch_nut(ich)%rk4 / real(time%step)"
+   },
+   {
+    "line": 101,
+    "procedure": "ch_read_nut",
+    "raw": "if (ch_nut(ich)%rk4 <= 0.) ch_nut(ich)%rk4 = 2.0"
+   }
+  ],
+  "ch_nut%rk5": [
+   {
+    "line": 102,
+    "procedure": "ch_read_nut",
+    "raw": "if (ch_nut(ich)%rk5 <= 0.) ch_nut(ich)%rk5 = 2.0"
    }
   ],
   "ch_nut%rk6": [
@@ -12167,6 +12759,11 @@
     "line": 613,
     "procedure": "cal_parm_select",
     "raw": "ch_nut(ielem)%rk6 = chg_par(ch_nut(ielem)%rk6, chg_typ, chg_val, absmin, absmax)"
+   },
+   {
+    "line": 103,
+    "procedure": "ch_read_nut",
+    "raw": "if (ch_nut(ich)%rk6 <= 0.) ch_nut(ich)%rk6 = 1.71"
    }
   ],
   "ch_nut%rs1": [
@@ -12179,6 +12776,11 @@
     "line": 111,
     "procedure": "ch_read_nut",
     "raw": "ch_nut(ich)%rs1 = ch_nut(ich)%rs1 / real(time%step)"
+   },
+   {
+    "line": 92,
+    "procedure": "ch_read_nut",
+    "raw": "if (ch_nut(ich)%rs1 <= 0.) ch_nut(ich)%rs1 = 1.0"
    }
   ],
   "ch_nut%rs2": [
@@ -12196,6 +12798,11 @@
     "line": 112,
     "procedure": "ch_read_nut",
     "raw": "ch_nut(ich)%rs2 = ch_nut(ich)%rs2 / real(time%step)"
+   },
+   {
+    "line": 93,
+    "procedure": "ch_read_nut",
+    "raw": "if (ch_nut(ich)%rs2 <= 0.) ch_nut(ich)%rs2 = 0.05"
    }
   ],
   "ch_nut%rs3": [
@@ -12208,6 +12815,11 @@
     "line": 113,
     "procedure": "ch_read_nut",
     "raw": "ch_nut(ich)%rs3 = ch_nut(ich)%rs3 / real(time%step)"
+   },
+   {
+    "line": 94,
+    "procedure": "ch_read_nut",
+    "raw": "if (ch_nut(ich)%rs3 <= 0.) ch_nut(ich)%rs3 = 0.5"
    }
   ],
   "ch_nut%rs4": [
@@ -12220,6 +12832,11 @@
     "line": 114,
     "procedure": "ch_read_nut",
     "raw": "ch_nut(ich)%rs4 = ch_nut(ich)%rs4 / real(time%step)"
+   },
+   {
+    "line": 95,
+    "procedure": "ch_read_nut",
+    "raw": "if (ch_nut(ich)%rs4 <= 0.) ch_nut(ich)%rs4 = 0.05"
    }
   ],
   "ch_nut%rs5": [
@@ -12232,6 +12849,11 @@
     "line": 115,
     "procedure": "ch_read_nut",
     "raw": "ch_nut(ich)%rs5 = ch_nut(ich)%rs5 / real(time%step)"
+   },
+   {
+    "line": 96,
+    "procedure": "ch_read_nut",
+    "raw": "if (ch_nut(ich)%rs5 <= 0.) ch_nut(ich)%rs5 = 0.05"
    }
   ],
   "ch_nut%rs6": [
@@ -12239,6 +12861,11 @@
     "line": 585,
     "procedure": "cal_parm_select",
     "raw": "ch_nut(ielem)%rs6 = chg_par(ch_nut(ielem)%rs6, chg_typ, chg_val, absmin, absmax)"
+   },
+   {
+    "line": 97,
+    "procedure": "ch_read_nut",
+    "raw": "if (ch_nut(ich)%rs6 <= 0.) ch_nut(ich)%rs6 = 2.5"
    }
   ],
   "ch_nut%rs7": [
@@ -12246,6 +12873,18 @@
     "line": 589,
     "procedure": "cal_parm_select",
     "raw": "ch_nut(ielem)%rs7 = chg_par(ch_nut(ielem)%rs7, chg_typ, chg_val, absmin, absmax)"
+   },
+   {
+    "line": 98,
+    "procedure": "ch_read_nut",
+    "raw": "if (ch_nut(ich)%rs7 <= 0.) ch_nut(ich)%rs7 = 2.5"
+   }
+  ],
+  "ch_nut%tfact": [
+   {
+    "line": 73,
+    "procedure": "ch_read_nut",
+    "raw": "if (ch_nut(ich)%tfact <= 0.) ch_nut(ich)%tfact = 0.3"
    }
   ],
   "ch_om_water_init": [
@@ -12541,6 +13180,25 @@
     "raw": "ch_rcurv(jrch)%out2 = rcurv"
    }
   ],
+  "ch_sed%bed_bd": [
+   {
+    "line": 89,
+    "procedure": "ch_read_sed",
+    "raw": "if (ch_sed(ich)%bed_bd <= 1.e-6) ch_sed(ich)%bed_bd = 1.50"
+   }
+  ],
+  "ch_sed%bed_d50": [
+   {
+    "line": 82,
+    "procedure": "ch_read_sed",
+    "raw": "if (ch_sed(ich)%bed_d50 <= 1.e-6) ch_sed(ich)%bed_d50 = 500"
+   },
+   {
+    "line": 83,
+    "procedure": "ch_read_sed",
+    "raw": "if (ch_sed(ich)%bed_d50 > 10000) ch_sed(ich)%bed_d50 = 10000."
+   }
+  ],
   "ch_sed%bed_kd": [
    {
     "line": 107,
@@ -12553,6 +13211,25 @@
     "raw": "ch_sed(ich)%bed_kd = 0.2 / sqrt(ch_sed(ich)%tc_bed)"
    }
   ],
+  "ch_sed%bnk_bd": [
+   {
+    "line": 86,
+    "procedure": "ch_read_sed",
+    "raw": "if (ch_sed(ich)%bnk_bd <= 1.e-6) ch_sed(ich)%bnk_bd = 1.40"
+   }
+  ],
+  "ch_sed%bnk_d50": [
+   {
+    "line": 78,
+    "procedure": "ch_read_sed",
+    "raw": "if (ch_sed(ich)%bnk_d50 <= 1.e-6) ch_sed(ich)%bnk_d50 = 50."
+   },
+   {
+    "line": 79,
+    "procedure": "ch_read_sed",
+    "raw": "if (ch_sed(ich)%bnk_d50 > 10000) ch_sed(ich)%bnk_d50 = 10000."
+   }
+  ],
   "ch_sed%bnk_kd": [
    {
     "line": 96,
@@ -12563,6 +13240,50 @@
     "line": 98,
     "procedure": "ch_read_sed",
     "raw": "ch_sed(ich)%bnk_kd = 0.2 / sqrt(ch_sed(ich)%tc_bnk)"
+   }
+  ],
+  "ch_sed%cov1": [
+   {
+    "line": 65,
+    "procedure": "ch_read_sed",
+    "raw": "if (ch_sed(ich)%cov1 <= 0.0) ch_sed(ich)%cov1 = 0.0"
+   },
+   {
+    "line": 67,
+    "procedure": "ch_read_sed",
+    "raw": "if (ch_sed(ich)%cov1 >= 1.0) ch_sed(ich)%cov1 = 1.0"
+   },
+   {
+    "line": 70,
+    "procedure": "ch_read_sed",
+    "raw": "if (ch_sed(ich)%cov1 <= 0.0) ch_sed(ich)%cov1 = 1.0"
+   },
+   {
+    "line": 72,
+    "procedure": "ch_read_sed",
+    "raw": "if (ch_sed(ich)%cov1 >= 25.) ch_sed(ich)%cov1 = 25."
+   }
+  ],
+  "ch_sed%cov2": [
+   {
+    "line": 66,
+    "procedure": "ch_read_sed",
+    "raw": "if (ch_sed(ich)%cov2 <= 0.0) ch_sed(ich)%cov2 = 0.0"
+   },
+   {
+    "line": 68,
+    "procedure": "ch_read_sed",
+    "raw": "if (ch_sed(ich)%cov2 >= 1.0) ch_sed(ich)%cov2 = 1.0"
+   },
+   {
+    "line": 71,
+    "procedure": "ch_read_sed",
+    "raw": "if (ch_sed(ich)%cov2 <= 0.0) ch_sed(ich)%cov2 = 1.0"
+   },
+   {
+    "line": 73,
+    "procedure": "ch_read_sed",
+    "raw": "if (ch_sed(ich)%cov2 >= 25.) ch_sed(ich)%cov2 = 25."
    }
   ],
   "ch_sed%eqn": [
@@ -12584,6 +13305,11 @@
     "line": 97,
     "procedure": "ch_initial",
     "raw": "ch_sed(ised)%tc_bed = (0.1 + (0.1779*SC) + (0.0028*(SC)**2) - ((2.34E-05)*(SC)**3)) * ch_sed(ised)%cov2"
+   },
+   {
+    "line": 61,
+    "procedure": "ch_read_sed",
+    "raw": "if (ch_sed(ich)%tc_bed <= 0.) ch_sed(ich)%tc_bed=0."
    }
   ],
   "ch_sed%tc_bnk": [
@@ -12591,6 +13317,11 @@
     "line": 91,
     "procedure": "ch_initial",
     "raw": "ch_sed(ised)%tc_bnk = (0.1 + (0.1779*SC) + (0.0028*(SC)**2) - ((2.34E-05)*(SC)**3)) * ch_sed(ised)%cov1"
+   },
+   {
+    "line": 60,
+    "procedure": "ch_read_sed",
+    "raw": "if (ch_sed(ich)%tc_bnk <= 0.) ch_sed(ich)%tc_bnk=0."
    }
   ],
   "ch_sed_bud": [
@@ -18420,6 +19151,11 @@
     "line": 22,
     "procedure": "zero2",
     "raw": "clayld = 0."
+   },
+   {
+    "line": 57,
+    "procedure": "swr_latsed",
+    "raw": "if (clayld(j) < 0.) clayld(j) = 0.0"
    }
   ],
   "cli_dstn1": [
@@ -18441,6 +19177,11 @@
     "line": 67,
     "procedure": "mgt_harvbiomass",
     "raw": "clippst = (1. - harveff) * (cs_pl(j)%pl_in(ipl)%pest(k) + cs_pl(j)%pl_on(ipl)%pest(k))"
+   },
+   {
+    "line": 68,
+    "procedure": "mgt_harvbiomass",
+    "raw": "if (clippst < 0.) clippst = 0."
    }
   ],
   "cloud": [
@@ -18666,6 +19407,26 @@
     "line": 72,
     "procedure": "rsd_decomp",
     "raw": "cnr = pl_mass(j)%rsd(ipl)%c / pl_mass(j)%rsd(ipl)%n"
+   },
+   {
+    "line": 99,
+    "procedure": "cbn_rsd_decomp",
+    "raw": "if (cnr > cnr_cap) cnr = cnr_cap"
+   },
+   {
+    "line": 101,
+    "procedure": "cbn_surfrsd_decomp",
+    "raw": "if (cnr > cnr_cap) cnr = cnr_cap"
+   },
+   {
+    "line": 143,
+    "procedure": "nut_nminrl",
+    "raw": "if (cnr > 500.) cnr = 500."
+   },
+   {
+    "line": 73,
+    "procedure": "rsd_decomp",
+    "raw": "if (cnr > 500.) cnr = 500."
    }
   ],
   "cnr_cap": [
@@ -19276,6 +20037,11 @@
     "line": 101,
     "procedure": "cal_conditions",
     "raw": "cond_met = \"n\""
+   },
+   {
+    "line": 86,
+    "procedure": "cal_conditions",
+    "raw": "if (pl_find == \"n\") cond_met = \"n\""
    }
   ],
   "cone": [
@@ -19787,6 +20553,11 @@
     "line": 110,
     "procedure": "cli_clgen",
     "raw": "cosrho(ii) = ys + yc * Cos(hr_angle)"
+   },
+   {
+    "line": 111,
+    "procedure": "cli_clgen",
+    "raw": "if (cosrho(ii) <= 0.) cosrho(ii) = 0."
    }
   ],
   "cosurfcs": [
@@ -20034,6 +20805,26 @@
     "line": 80,
     "procedure": "rsd_decomp",
     "raw": "cpr = pl_mass(j)%rsd(ipl)%c / pl_mass(j)%rsd(ipl)%p"
+   },
+   {
+    "line": 107,
+    "procedure": "cbn_rsd_decomp",
+    "raw": "if (cpr > cpr_cap) cpr = cpr_cap"
+   },
+   {
+    "line": 109,
+    "procedure": "cbn_surfrsd_decomp",
+    "raw": "if (cpr > cpr_cap) cpr = cpr_cap"
+   },
+   {
+    "line": 151,
+    "procedure": "nut_nminrl",
+    "raw": "if (cpr > 5000.) cpr = 5000."
+   },
+   {
+    "line": 81,
+    "procedure": "rsd_decomp",
+    "raw": "if (cpr > 5000.) cpr = 5000."
    }
   ],
   "cpr_cap": [
@@ -21542,6 +22333,11 @@
     "line": 54,
     "procedure": "path_ls_process",
     "raw": "cs_pl(j)%pl_on(ipl)%path(ipath) = Max(0., cs_pl(j)%pl_on(ipl)%path(ipath))"
+   },
+   {
+    "line": 55,
+    "procedure": "path_ls_process",
+    "raw": "if (cs_pl(j)%pl_on(ipl)%path(ipath) < path_db(ipath_db)%conc_min) cs_pl(j)%pl_on(ipl)%path(ipath) = path_db(ipath_db)%conc_min"
    }
   ],
   "cs_pl%pl_on%pest": [
@@ -22146,6 +22942,11 @@
     "line": 74,
     "procedure": "pathogen_init",
     "raw": "cs_soil(ihru)%ly(1)%path(ipath) = 0."
+   },
+   {
+    "line": 66,
+    "procedure": "path_ls_process",
+    "raw": "if (cs_soil(j)%ly(1)%path(ipath) < path_db(ipath_db)%conc_min) cs_soil(j)%ly(1)%path(ipath) = path_db(ipath_db)%conc_min"
    }
   ],
   "cs_soil%ly%pest": [
@@ -22674,6 +23475,11 @@
     "line": 220,
     "procedure": "soils_init",
     "raw": "csld = 10"
+   },
+   {
+    "line": 224,
+    "procedure": "soils_init",
+    "raw": "if (csld > tot_soil_depth) csld = tot_soil_depth"
    }
   ],
   "cssum1": [
@@ -24094,6 +24900,33 @@
     "raw": "d_tbl => dtbl_res(irel)"
    }
   ],
+  "d_tbl%act%const": [
+   {
+    "line": 648,
+    "procedure": "actions",
+    "raw": "if (d_tbl%act(iac)%const < 1) d_tbl%act(iac)%const = 1"
+   },
+   {
+    "line": 655,
+    "procedure": "actions",
+    "raw": "if (d_tbl%act(iac)%const < 1) d_tbl%act(iac)%const = 1"
+   },
+   {
+    "line": 662,
+    "procedure": "actions",
+    "raw": "if (d_tbl%act(iac)%const < 1) d_tbl%act(iac)%const = 1"
+   },
+   {
+    "line": 669,
+    "procedure": "actions",
+    "raw": "if (d_tbl%act(iac)%const < 1) d_tbl%act(iac)%const = 1"
+   },
+   {
+    "line": 676,
+    "procedure": "actions",
+    "raw": "if (d_tbl%act(iac)%const < 1) d_tbl%act(iac)%const = 1"
+   }
+  ],
   "d_tbl%act%option": [
    {
     "line": 396,
@@ -24266,6 +25099,16 @@
     "line": 727,
     "procedure": "conditions",
     "raw": "d_tbl%act_hit(ialt) = \"n\""
+   },
+   {
+    "line": 687,
+    "procedure": "conditions",
+    "raw": "if (pl_chk == \"n\") d_tbl%act_hit(ialt) = \"n\""
+   },
+   {
+    "line": 706,
+    "procedure": "conditions",
+    "raw": "if (pl_chk == \"n\") d_tbl%act_hit(ialt) = \"n\""
    }
   ],
   "d_tbl%day_prev": [
@@ -24432,6 +25275,16 @@
     "line": 77,
     "procedure": "ru_control",
     "raw": "day_next = day_cur + 1"
+   },
+   {
+    "line": 192,
+    "procedure": "hru_hyds",
+    "raw": "if (day_next > ob(icmd)%day_max) day_next = 1"
+   },
+   {
+    "line": 78,
+    "procedure": "ru_control",
+    "raw": "if (day_next > ob(icmd)%day_max) day_next = 1"
    }
   ],
   "day_precip": [
@@ -25668,6 +26521,11 @@
     "line": 66,
     "procedure": "pl_nut_demand",
     "raw": "delg = (w%tave - pldb(idp)%t_base) / pcom(j)%plcur(ipl)%phumat"
+   },
+   {
+    "line": 69,
+    "procedure": "pl_nut_demand",
+    "raw": "if (delg < 0.) delg = 0."
    }
   ],
   "delg_p": [
@@ -25675,6 +26533,11 @@
     "line": 67,
     "procedure": "pl_nut_demand",
     "raw": "delg_p = (w%tave - pldb(idp)%t_base) / pcom(j)%plcur(ipl)%phumat_p"
+   },
+   {
+    "line": 70,
+    "procedure": "pl_nut_demand",
+    "raw": "if (delg_p < 0.) delg_p = 0."
    }
   ],
   "delrto": [
@@ -25914,6 +26777,26 @@
     "line": 172,
     "procedure": "wetland_control",
     "raw": "dep = 0."
+   },
+   {
+    "line": 151,
+    "procedure": "sd_hydsed_init",
+    "raw": "if (i_dep == 1) dep = 0.1 * sd_ch(i)%chd"
+   },
+   {
+    "line": 152,
+    "procedure": "sd_hydsed_init",
+    "raw": "if (i_dep == 2) dep = sd_ch(i)%chd"
+   },
+   {
+    "line": 37,
+    "procedure": "sd_rating_curve",
+    "raw": "if (i_dep == 1) dep = 0.1 * sd_ch(i)%chd"
+   },
+   {
+    "line": 38,
+    "procedure": "sd_rating_curve",
+    "raw": "if (i_dep == 2) dep = sd_ch(i)%chd"
    }
   ],
   "dep_chan": [
@@ -26025,6 +26908,16 @@
     "line": 157,
     "procedure": "smp_grass_wway",
     "raw": "depnet = chflow_day * (cyin - cych)"
+   },
+   {
+    "line": 158,
+    "procedure": "smp_grass_wway",
+    "raw": "if (depnet < 0.) depnet = 0"
+   },
+   {
+    "line": 159,
+    "procedure": "smp_grass_wway",
+    "raw": "if (depnet > sedint) depnet = sedint"
    }
   ],
   "depst": [
@@ -26297,6 +27190,31 @@
     "line": 205,
     "procedure": "swr_drains",
     "raw": "dflux = 4.0 * 24.0 * cone * em * (2.0 * hdrain + em) / hru(j)%sdr%dist**2"
+   },
+   {
+    "line": 190,
+    "procedure": "swr_drains",
+    "raw": "if (dflux > hru(j)%sdr%drain_co) dflux = hru(j)%sdr%drain_co"
+   },
+   {
+    "line": 199,
+    "procedure": "swr_drains",
+    "raw": "if ((depth-hdrain) >= ddranp) dflux = 0."
+   },
+   {
+    "line": 206,
+    "procedure": "swr_drains",
+    "raw": "if(dflux > hru(j)%sdr%drain_co) dflux = hru(j)%sdr%drain_co"
+   },
+   {
+    "line": 207,
+    "procedure": "swr_drains",
+    "raw": "if(dflux < 0.) dflux=0."
+   },
+   {
+    "line": 208,
+    "procedure": "swr_drains",
+    "raw": "if(em < 0.) dflux=0."
    }
   ],
   "dfn_sum": [
@@ -26613,6 +27531,196 @@
     "line": 690,
     "procedure": "caltsoft_hyd",
     "raw": "diff = 0."
+   },
+   {
+    "line": 55,
+    "procedure": "calsoft_hyd",
+    "raw": "if (soft > 1.e-6) diff = abs((soft - lscal(ireg)%lum(ilum)%aa%etr) / soft)"
+   },
+   {
+    "line": 124,
+    "procedure": "calsoft_hyd",
+    "raw": "if (soft > 1.e-6) diff = abs((soft - lscal(ireg)%lum(ilum)%aa%etr) / soft)"
+   },
+   {
+    "line": 203,
+    "procedure": "calsoft_hyd",
+    "raw": "if (soft > 1.e-6) diff = abs((soft - lscal(ireg)%lum(ilum)%aa%etr) / soft)"
+   },
+   {
+    "line": 271,
+    "procedure": "calsoft_hyd",
+    "raw": "if (soft > 1.e-6) diff = abs((soft - lscal(ireg)%lum(ilum)%aa%srr) / soft)"
+   },
+   {
+    "line": 338,
+    "procedure": "calsoft_hyd",
+    "raw": "if (soft > 1.e-6) diff = abs((soft - lscal(ireg)%lum(ilum)%aa%srr) / soft)"
+   },
+   {
+    "line": 411,
+    "procedure": "calsoft_hyd",
+    "raw": "if (soft > 1.e-6) diff = abs((soft - lscal(ireg)%lum(ilum)%aa%lfr) / soft)"
+   },
+   {
+    "line": 477,
+    "procedure": "calsoft_hyd",
+    "raw": "if (soft > 1.e-6) diff = abs((soft - lscal(ireg)%lum(ilum)%aa%lfr) / soft)"
+   },
+   {
+    "line": 544,
+    "procedure": "calsoft_hyd",
+    "raw": "if (soft > 1.e-6) diff = abs((soft - lscal(ireg)%lum(ilum)%aa%pcr) / soft)"
+   },
+   {
+    "line": 626,
+    "procedure": "calsoft_hyd",
+    "raw": "if (soft > 1.e-6) diff = abs((soft - lscal(ireg)%lum(ilum)%aa%pcr) / soft)"
+   },
+   {
+    "line": 712,
+    "procedure": "calsoft_hyd",
+    "raw": "if (soft > 1.e-6) diff = abs((soft - lscal(ireg)%lum(ilum)%aa%srr) / soft)"
+   },
+   {
+    "line": 779,
+    "procedure": "calsoft_hyd",
+    "raw": "if (soft > 1.e-6) diff = abs((soft - lscal(ireg)%lum(ilum)%aa%srr) / soft)"
+   },
+   {
+    "line": 48,
+    "procedure": "calsoft_hyd_bfr_et",
+    "raw": "if (soft > 1.e-6) diff = abs((soft - pred) / soft)"
+   },
+   {
+    "line": 117,
+    "procedure": "calsoft_hyd_bfr_et",
+    "raw": "if (soft > 1.e-6) diff = abs((soft - pred) / soft)"
+   },
+   {
+    "line": 47,
+    "procedure": "calsoft_hyd_bfr_latq",
+    "raw": "if (soft > 1.e-6) diff = abs((soft - lscal(ireg)%lum(ilum)%aa%lfr) / soft)"
+   },
+   {
+    "line": 114,
+    "procedure": "calsoft_hyd_bfr_latq",
+    "raw": "if (soft > 1.e-6) diff = abs((soft - lscal(ireg)%lum(ilum)%aa%lfr) / soft)"
+   },
+   {
+    "line": 48,
+    "procedure": "calsoft_hyd_bfr_perc",
+    "raw": "if (soft > 1.e-6) diff = abs((soft - lscal(ireg)%lum(ilum)%aa%bfr) / soft)"
+   },
+   {
+    "line": 130,
+    "procedure": "calsoft_hyd_bfr_perc",
+    "raw": "if (soft > 1.e-6) diff = abs((soft - lscal(ireg)%lum(ilum)%aa%bfr) / soft)"
+   },
+   {
+    "line": 42,
+    "procedure": "calsoft_hyd_bfr_pet",
+    "raw": "if (soft > 1.e-6) diff = abs((soft - pred) / soft)"
+   },
+   {
+    "line": 46,
+    "procedure": "calsoft_hyd_bfr_surq",
+    "raw": "if (soft > 1.e-6) diff = abs((soft - lscal(ireg)%lum(ilum)%aa%srr) / soft)"
+   },
+   {
+    "line": 113,
+    "procedure": "calsoft_hyd_bfr_surq",
+    "raw": "if (soft > 1.e-6) diff = abs((soft - lscal(ireg)%lum(ilum)%aa%srr) / soft)"
+   },
+   {
+    "line": 102,
+    "procedure": "calsoft_plant",
+    "raw": "if (soft > 1.e-6) diff = abs((soft - plcal(ireg)%lum(ilum)%aa%yield) / soft)"
+   },
+   {
+    "line": 170,
+    "procedure": "calsoft_plant",
+    "raw": "if (soft > 1.e-6) diff = abs((soft - plcal(ireg)%lum(ilum)%aa%yield) / soft)"
+   },
+   {
+    "line": 231,
+    "procedure": "calsoft_plant",
+    "raw": "if (soft > 1.e-6) diff = abs((soft - plcal(ireg)%lum(ilum)%aa%yield) / soft)"
+   },
+   {
+    "line": 291,
+    "procedure": "calsoft_plant",
+    "raw": "if (soft > 1.e-6) diff = abs((soft - plcal(ireg)%lum(ilum)%aa%yield) / soft)"
+   },
+   {
+    "line": 351,
+    "procedure": "calsoft_plant",
+    "raw": "if (soft > 1.e-6) diff = abs((soft - plcal(ireg)%lum(ilum)%aa%yield) / soft)"
+   },
+   {
+    "line": 418,
+    "procedure": "calsoft_plant",
+    "raw": "if (soft > 1.e-6) diff = abs((soft - plcal(ireg)%lum(ilum)%aa%yield) / soft)"
+   },
+   {
+    "line": 478,
+    "procedure": "calsoft_plant",
+    "raw": "if (soft > 1.e-6) diff = abs((soft - plcal(ireg)%lum(ilum)%aa%yield) / soft)"
+   },
+   {
+    "line": 46,
+    "procedure": "calsoft_sed",
+    "raw": "if (soft > 1.e-6) diff = abs((soft - lscal(ireg)%lum(ilum)%aa%sed) / soft)"
+   },
+   {
+    "line": 55,
+    "procedure": "caltsoft_hyd",
+    "raw": "if (soft > 1.e-6) diff = abs((soft - lscalt(ireg)%lum(ilum)%aa%srr) / soft)"
+   },
+   {
+    "line": 130,
+    "procedure": "caltsoft_hyd",
+    "raw": "if (soft > 1.e-6) diff = abs((soft - lscalt(ireg)%lum(ilum)%aa%srr) / soft)"
+   },
+   {
+    "line": 210,
+    "procedure": "caltsoft_hyd",
+    "raw": "if (soft > 1.e-6) diff = abs((soft - lscalt(ireg)%lum(ilum)%aa%etr) / soft)"
+   },
+   {
+    "line": 274,
+    "procedure": "caltsoft_hyd",
+    "raw": "if (soft > 1.e-6) diff = abs((soft - lscalt(ireg)%lum(ilum)%aa%etr) / soft)"
+   },
+   {
+    "line": 342,
+    "procedure": "caltsoft_hyd",
+    "raw": "if (soft > 1.e-6) diff = abs((soft - lscalt(ireg)%lum(ilum)%aa%pcr) / soft)"
+   },
+   {
+    "line": 409,
+    "procedure": "caltsoft_hyd",
+    "raw": "if (soft > 1.e-6) diff = abs((soft - lscalt(ireg)%lum(ilum)%aa%pcr) / soft)"
+   },
+   {
+    "line": 483,
+    "procedure": "caltsoft_hyd",
+    "raw": "if (soft > 1.e-6) diff = abs((soft - lscalt(ireg)%lum(ilum)%aa%lfr) / soft)"
+   },
+   {
+    "line": 547,
+    "procedure": "caltsoft_hyd",
+    "raw": "if (soft > 1.e-6) diff = abs((soft - lscalt(ireg)%lum(ilum)%aa%lfr) / soft)"
+   },
+   {
+    "line": 615,
+    "procedure": "caltsoft_hyd",
+    "raw": "if (soft > 1.e-6) diff = abs((soft - lscalt(ireg)%lum(ilum)%aa%srr) / soft)"
+   },
+   {
+    "line": 691,
+    "procedure": "caltsoft_hyd",
+    "raw": "if (soft > 1.e-6) diff = abs((soft - lscalt(ireg)%lum(ilum)%aa%srr) / soft)"
    }
   ],
   "difus": [
@@ -26672,6 +27780,21 @@
     "line": 99,
     "procedure": "hru_urbanhr",
     "raw": "dirt=dirto * Exp (- urbk * real(time%dtm) / 60.)"
+   },
+   {
+    "line": 46,
+    "procedure": "hru_sweep",
+    "raw": "if (dirt < 1.e-6) dirt = 0."
+   },
+   {
+    "line": 141,
+    "procedure": "hru_urban",
+    "raw": "if (dirt < 1.e-6) dirt = 0.0"
+   },
+   {
+    "line": 100,
+    "procedure": "hru_urbanhr",
+    "raw": "if (dirt < 1.e-6) dirt = 0.0"
    }
   ],
   "dirto": [
@@ -27190,6 +28313,16 @@
     "line": 109,
     "procedure": "swr_subwq",
     "raw": "doxq(j) = 0."
+   },
+   {
+    "line": 104,
+    "procedure": "swr_subwq",
+    "raw": "if (doxq(j) < 0.0) doxq(j) = 0.0"
+   },
+   {
+    "line": 105,
+    "procedure": "swr_subwq",
+    "raw": "if (doxq(j) > soxy) doxq(j) = soxy"
    }
   ],
   "dp": [
@@ -27600,6 +28733,26 @@
     "line": 68,
     "procedure": "mgt_newtillmix_wet",
     "raw": "dtil = tilldb(idtill)%deptil"
+   },
+   {
+    "line": 124,
+    "procedure": "mgt_biomix",
+    "raw": "if (dtil < 10.0) dtil = 11.0"
+   },
+   {
+    "line": 131,
+    "procedure": "mgt_newtillmix_cswat0",
+    "raw": "if (dtil < 10.0) dtil = 11.0"
+   },
+   {
+    "line": 136,
+    "procedure": "mgt_newtillmix_cswat1",
+    "raw": "if (dtil < 10.0) dtil = 11.0"
+   },
+   {
+    "line": 92,
+    "procedure": "mgt_newtillmix_wet",
+    "raw": "if (dtil < 10.0) dtil = 11.0"
    }
   ],
   "dts": [
@@ -28107,6 +29260,11 @@
     "line": 92,
     "procedure": "varinit",
     "raw": "enratio = 0."
+   },
+   {
+    "line": 33,
+    "procedure": "pest_enrsb",
+    "raw": "if (enratio > 3.0) enratio = 3.0"
    }
   ],
   "eof": [
@@ -28947,6 +30105,16 @@
     "line": 94,
     "procedure": "varinit",
     "raw": "ep_max = 0."
+   },
+   {
+    "line": 119,
+    "procedure": "et_act",
+    "raw": "if (ep_max < 0.) ep_max = 0."
+   },
+   {
+    "line": 255,
+    "procedure": "et_pot",
+    "raw": "if (ep_max < 0.) ep_max = 0."
    }
   ],
   "epmax": [
@@ -29043,6 +30211,11 @@
     "line": 28,
     "procedure": "hru_erfc",
     "raw": "erf = 1. - (1. + c1 * x + c2 * x * x + c3 * x**3 + c4 * x**4) **  (-4)"
+   },
+   {
+    "line": 29,
+    "procedure": "hru_erfc",
+    "raw": "if (xx < 0.) erf = -erf"
    }
   ],
   "ero_2%bio_covfact": [
@@ -29497,6 +30670,11 @@
     "line": 95,
     "procedure": "varinit",
     "raw": "es_day = 0."
+   },
+   {
+    "line": 264,
+    "procedure": "et_act",
+    "raw": "if (es_day < 0.) es_day = 0."
    }
   ],
   "es_max": [
@@ -29716,6 +30894,11 @@
     "line": 168,
     "procedure": "ch_rthr",
     "raw": "ev = Min(ev, outflo)"
+   },
+   {
+    "line": 167,
+    "procedure": "ch_rthr",
+    "raw": "if (ev < 0.) ev = 0."
    }
   ],
   "evap": [
@@ -29872,6 +31055,11 @@
     "line": 92,
     "procedure": "pl_leaf_gro",
     "raw": "exponent = plcp(idp)%leaf1 - plcp(idp)%leaf2 * pcom(j)%plcur(ipl)%phuacc_p"
+   },
+   {
+    "line": 94,
+    "procedure": "pl_leaf_gro",
+    "raw": "if (exponent < -16.0) exponent = -16.0"
    }
   ],
   "extracted": [
@@ -30120,6 +31308,11 @@
     "line": 26,
     "procedure": "fcgd",
     "raw": "fcgd = ((xx-tn)**qq)*(tx-xx)/(((top-tn)**qq)*(tx-top))"
+   },
+   {
+    "line": 27,
+    "procedure": "fcgd",
+    "raw": "if (fcgd < 0.) fcgd = 0."
    }
   ],
   "fcoli": [
@@ -30808,6 +32001,11 @@
     "line": 112,
     "procedure": "sd_channel_sediment3",
     "raw": "flood_freq(ich) = 1"
+   },
+   {
+    "line": 58,
+    "procedure": "sd_channel_control3",
+    "raw": "if(bsn_cc%gwflow.eq.1) flood_freq(ich) = 0"
    }
   ],
   "florate": [
@@ -31209,6 +32407,18 @@
     "line": 72,
     "procedure": "nut_psed",
     "raw": "frac = sedp_attach * er / wt1"
+   }
+  ],
+  "frac_abov": [
+   {
+    "line": 68,
+    "procedure": "sd_rating_curve",
+    "raw": "if (i_dep == 1) frac_abov = 0.2"
+   },
+   {
+    "line": 69,
+    "procedure": "sd_rating_curve",
+    "raw": "if (i_dep == 2) frac_abov = 1."
    }
   ],
   "frac_above_300": [
@@ -31738,6 +32948,11 @@
     "line": 78,
     "procedure": "pl_nfix",
     "raw": "fxg = 3.75 - 5. * pcom(j)%plcur(ipl)%phuacc"
+   },
+   {
+    "line": 76,
+    "procedure": "pl_nfix",
+    "raw": "if(pcom(j)%plcur(ipl)%phuacc > .30 .and. pcom(j)%plcur(ipl)%phuacc <= .55) fxg = 1."
    }
   ],
   "fxn": [
@@ -31745,6 +32960,21 @@
     "line": 63,
     "procedure": "pl_nfix",
     "raw": "fxn = 0."
+   },
+   {
+    "line": 67,
+    "procedure": "pl_nfix",
+    "raw": "if (sumn > 300.) fxn = 0."
+   },
+   {
+    "line": 68,
+    "procedure": "pl_nfix",
+    "raw": "if (sumn > 100. .and. sumn <= 300.) fxn = 1.5 - .005 * sumn"
+   },
+   {
+    "line": 69,
+    "procedure": "pl_nfix",
+    "raw": "if (sumn <= 100.) fxn = 1."
    }
   ],
   "fxr": [
@@ -31783,6 +33013,11 @@
     "line": 28,
     "procedure": "pest_apply",
     "raw": "gc = (1.99532 - erfc(1.333 * pcom(j)%lai_sum - 2.)) / 2.1"
+   },
+   {
+    "line": 29,
+    "procedure": "pest_apply",
+    "raw": "if (gc < 0.) gc = 0."
    }
   ],
   "gee": [
@@ -31795,6 +33030,16 @@
     "line": 163,
     "procedure": "swr_drains",
     "raw": "gee = 2 * Log(k2 / k3) + 2 * gee1"
+   },
+   {
+    "line": 165,
+    "procedure": "swr_drains",
+    "raw": "if (gee < 1.) gee = 1."
+   },
+   {
+    "line": 166,
+    "procedure": "swr_drains",
+    "raw": "if (gee > 12.) gee = 12."
    }
   ],
   "gee1": [
@@ -32588,6 +33833,13 @@
     "raw": "gw_chan_obs_cell(j) = gw_chan_cell(i)"
    }
   ],
+  "gw_chan_obs_flag": [
+   {
+    "line": 82,
+    "procedure": "gwflow_chan_read",
+    "raw": "if(nobs > 0) gw_chan_obs_flag = 1"
+   }
+  ],
   "gw_chan_thick": [
    {
     "line": 629,
@@ -32745,6 +33997,11 @@
     "line": 2286,
     "procedure": "gwflow_read",
     "raw": "gw_gwsw_max = 0"
+   },
+   {
+    "line": 2294,
+    "procedure": "gwflow_read",
+    "raw": "if(k > gw_gwsw_max) gw_gwsw_max = k"
    }
   ],
   "gw_gwsw_ngroup": [
@@ -36218,6 +37475,16 @@
     "line": 1607,
     "procedure": "gwflow_read",
     "raw": "gw_nsolute = gw_nsolute + 1"
+   },
+   {
+    "line": 1576,
+    "procedure": "gwflow_read",
+    "raw": "if(cs_db%num_salts > 0) gw_nsolute = gw_nsolute + cs_db%num_salts"
+   },
+   {
+    "line": 1577,
+    "procedure": "gwflow_read",
+    "raw": "if(cs_db%num_cs > 0) gw_nsolute = gw_nsolute + cs_db%num_cs"
    }
   ],
   "gw_ntvh": [
@@ -36489,6 +37756,11 @@
     "line": 1981,
     "procedure": "gwflow_read",
     "raw": "gw_pond_info(i)%ncell = gw_pond_info(i)%ncell + 1"
+   },
+   {
+    "line": 1964,
+    "procedure": "gwflow_read",
+    "raw": "if(gw_pond_info(i)%id == dum_id) gw_pond_info(i)%ncell = gw_pond_info(i)%ncell + 1"
    }
   ],
   "gw_pond_info%sol_conc": [
@@ -36710,6 +37982,11 @@
     "line": 48,
     "procedure": "gwflow_rech",
     "raw": "gw_rech(k) = ((1.-gw_delay(k))*gwflow_perc(k)) + (gw_delay(k)*recharge)"
+   },
+   {
+    "line": 49,
+    "procedure": "gwflow_rech",
+    "raw": "if (gw_rech(k) < 1.e-6) gw_rech(k) = 0."
    }
   ],
   "gw_rechheat": [
@@ -37114,6 +38391,11 @@
     "line": 1011,
     "procedure": "gwflow_read",
     "raw": "gw_tile_depth(i) = tile_depth_val"
+   },
+   {
+    "line": 1017,
+    "procedure": "gwflow_read",
+    "raw": "if(cell_tile_depth_set(i)) gw_tile_depth(i) = cell_tile_depth_over(i)"
    }
   ],
   "gw_tile_drain_area": [
@@ -37121,6 +38403,11 @@
     "line": 1012,
     "procedure": "gwflow_read",
     "raw": "gw_tile_drain_area(i) = tile_drain_area_val"
+   },
+   {
+    "line": 1018,
+    "procedure": "gwflow_read",
+    "raw": "if(cell_tile_area_set(i))  gw_tile_drain_area(i) = cell_tile_area_over(i)"
    }
   ],
   "gw_tile_flag": [
@@ -37157,6 +38444,11 @@
     "line": 1013,
     "procedure": "gwflow_read",
     "raw": "gw_tile_K(i) = tile_K_val"
+   },
+   {
+    "line": 1019,
+    "procedure": "gwflow_read",
+    "raw": "if(cell_tile_K_set(i))     gw_tile_K(i) = cell_tile_K_over(i)"
    }
   ],
   "gw_trans_time_step": [
@@ -37496,6 +38788,11 @@
     "line": 42,
     "procedure": "gwflow_output_init",
     "raw": "gwflag_aa = 0"
+   },
+   {
+    "line": 46,
+    "procedure": "gwflow_output_init",
+    "raw": "if(pco%gwflow_wb%a == 'y') gwflag_aa  = 1"
    }
   ],
   "gwflag_day": [
@@ -37503,6 +38800,11 @@
     "line": 42,
     "procedure": "gwflow_output_init",
     "raw": "gwflag_day = 0"
+   },
+   {
+    "line": 43,
+    "procedure": "gwflow_output_init",
+    "raw": "if(pco%gwflow_wb%d == 'y') gwflag_day = 1"
    }
   ],
   "gwflag_flux": [
@@ -37510,6 +38812,11 @@
     "line": 73,
     "procedure": "gwflow_output_init",
     "raw": "gwflag_flux = 0"
+   },
+   {
+    "line": 74,
+    "procedure": "gwflow_output_init",
+    "raw": "if(pco%gwflow_flux%d == 'y' .or. pco%gwflow_flux%y == 'y') gwflag_flux = 1"
    }
   ],
   "gwflag_heat": [
@@ -37517,6 +38824,11 @@
     "line": 61,
     "procedure": "gwflow_output_init",
     "raw": "gwflag_heat = 0"
+   },
+   {
+    "line": 62,
+    "procedure": "gwflow_output_init",
+    "raw": "if(pco%gwflow_heat%d == 'y' .or. pco%gwflow_heat%y == 'y' .or. pco%gwflow_heat%a == 'y') gwflag_heat = 1"
    }
   ],
   "gwflag_mon": [
@@ -37524,6 +38836,11 @@
     "line": 42,
     "procedure": "gwflow_output_init",
     "raw": "gwflag_mon = 0"
+   },
+   {
+    "line": 44,
+    "procedure": "gwflow_output_init",
+    "raw": "if(pco%gwflow_wb%m == 'y') gwflag_mon = 1"
    }
   ],
   "gwflag_obs": [
@@ -37531,6 +38848,11 @@
     "line": 50,
     "procedure": "gwflow_output_init",
     "raw": "gwflag_obs = 0"
+   },
+   {
+    "line": 51,
+    "procedure": "gwflow_output_init",
+    "raw": "if(pco%gwflow_obs%d == 'y') gwflag_obs = 1"
    }
   ],
   "gwflag_pump": [
@@ -37538,6 +38860,11 @@
     "line": 55,
     "procedure": "gwflow_output_init",
     "raw": "gwflag_pump = 0"
+   },
+   {
+    "line": 56,
+    "procedure": "gwflow_output_init",
+    "raw": "if(pco%gwflow_pump%d == 'y' .or. pco%gwflow_pump%m == 'y' .or. pco%gwflow_pump%y == 'y' .or. pco%gwflow_pump%a == 'y') gwflag_pump = 1"
    }
   ],
   "gwflag_solute": [
@@ -37545,6 +38872,11 @@
     "line": 67,
     "procedure": "gwflow_output_init",
     "raw": "gwflag_solute = 0"
+   },
+   {
+    "line": 68,
+    "procedure": "gwflow_output_init",
+    "raw": "if(pco%gwflow_solute%d == 'y' .or. pco%gwflow_solute%m == 'y' .or. pco%gwflow_solute%y == 'y' .or. pco%gwflow_solute%a == 'y') gwflag_solute = 1"
    }
   ],
   "gwflag_yr": [
@@ -37552,6 +38884,11 @@
     "line": 42,
     "procedure": "gwflow_output_init",
     "raw": "gwflag_yr = 0"
+   },
+   {
+    "line": 45,
+    "procedure": "gwflow_output_init",
+    "raw": "if(pco%gwflow_wb%y == 'y') gwflag_yr  = 1"
    }
   ],
   "gwflow_area": [
@@ -41090,6 +42427,11 @@
     "line": 144,
     "procedure": "swr_drains",
     "raw": "hdrain = ad"
+   },
+   {
+    "line": 187,
+    "procedure": "swr_drains",
+    "raw": "if(hdrain < hdmin) hdrain=hdmin"
    }
   ],
   "hdsep1%flo_gwsw": [
@@ -42037,6 +43379,11 @@
     "line": 143,
     "procedure": "sq_greenampt",
     "raw": "hhqday(j,k) = hhqday(j,k) * (1. - urbdb(ulu)%fcimp)"
+   },
+   {
+    "line": 102,
+    "procedure": "varinit",
+    "raw": "if (time%step > 1)  hhqday(j,:) = 0."
    }
   ],
   "hhsedy": [
@@ -42054,6 +43401,11 @@
     "line": 127,
     "procedure": "varinit",
     "raw": "hhsedy = 0."
+   },
+   {
+    "line": 183,
+    "procedure": "ero_ovrsed",
+    "raw": "if (hhsedy(j,k) < 1.e-10) hhsedy(j,k) = 0."
    }
   ],
   "hhsurf_bs": [
@@ -42076,6 +43428,16 @@
     "line": 113,
     "procedure": "stor_surfstor",
     "raw": "hhsurf_bs(2,j,k) = hhsurf_bs(2,j,k) - hhsedy(j,k)"
+   },
+   {
+    "line": 57,
+    "procedure": "sq_surfst",
+    "raw": "if (hhsurf_bs(1,j,k) == 1.e-9) hhsurf_bs(1,j,k) =  0.0"
+   },
+   {
+    "line": 108,
+    "procedure": "stor_surfstor",
+    "raw": "if (hhsurf_bs(2,j,k) == 1.e-9) hhsurf_bs(2,j,k) = 0.0"
    }
   ],
   "hhsurfq": [
@@ -44731,6 +46093,16 @@
     "line": 226,
     "procedure": "smp_grass_wway",
     "raw": "hpestb_d(j)%pest(k)%sed = hpestb_d(j)%pest(k)%sed * (1. - sed_remove / 100.)"
+   },
+   {
+    "line": 47,
+    "procedure": "pest_pesty",
+    "raw": "if (hpestb_d(j)%pest(k)%sed < 0.) hpestb_d(j)%pest(k)%sed = 0."
+   },
+   {
+    "line": 48,
+    "procedure": "pest_pesty",
+    "raw": "if (hpestb_d(j)%pest(k)%sed > pest_init) hpestb_d(j)%pest(k)%sed = pest_init"
    }
   ],
   "hpestb_d%pest%soil": [
@@ -45381,6 +46753,21 @@
     "line": 367,
     "procedure": "time_control",
     "raw": "hru(j)%cur_op = 1"
+   },
+   {
+    "line": 626,
+    "procedure": "mgt_sched",
+    "raw": "if (mgt%op /= \"skip\") hru(j)%cur_op = hru(j)%cur_op + 1"
+   },
+   {
+    "line": 262,
+    "procedure": "time_control",
+    "raw": "if (sched(isched)%mgt_ops(hru(ihru)%cur_op)%op == \"skip\") hru(ihru)%cur_op = hru(ihru)%cur_op + 1"
+   },
+   {
+    "line": 365,
+    "procedure": "time_control",
+    "raw": "if (sched(isched)%mgt_ops(hru(j)%cur_op)%op == \"skip\") hru(j)%cur_op = hru(j)%cur_op + 1"
    }
   ],
   "hru%dbs": [
@@ -46357,6 +47744,11 @@
     "line": 81,
     "procedure": "structure_set_parms",
     "raw": "hru(j)%lumv%grwat_d = 3. / 64. * hru(j)%lumv%grwat_w"
+   },
+   {
+    "line": 96,
+    "procedure": "structure_set_parms",
+    "raw": "if (b <= 0.) hru(j)%lumv%grwat_d = 3. / 64. * hru(j)%lumv%grwat_w"
    }
   ],
   "hru%lumv%grwat_i": [
@@ -46381,6 +47773,11 @@
     "line": 73,
     "procedure": "structure_set_parms",
     "raw": "hru(j)%lumv%grwat_l = grwaterway_db(istr)%grwat_l"
+   },
+   {
+    "line": 78,
+    "procedure": "structure_set_parms",
+    "raw": "if (hru(j)%lumv%grwat_l <=0.) hru(j)%lumv%grwat_l = hru(j)%km**.5"
    }
   ],
   "hru%lumv%grwat_n": [
@@ -46388,6 +47785,11 @@
     "line": 69,
     "procedure": "structure_set_parms",
     "raw": "hru(j)%lumv%grwat_n = grwaterway_db(istr)%grwat_n"
+   },
+   {
+    "line": 76,
+    "procedure": "structure_set_parms",
+    "raw": "if (hru(j)%lumv%grwat_n <=0.) hru(j)%lumv%grwat_n = 0.35"
    }
   ],
   "hru%lumv%grwat_s": [
@@ -46395,6 +47797,11 @@
     "line": 74,
     "procedure": "structure_set_parms",
     "raw": "hru(j)%lumv%grwat_s = grwaterway_db(istr)%grwat_s"
+   },
+   {
+    "line": 84,
+    "procedure": "structure_set_parms",
+    "raw": "if (hru(j)%lumv%grwat_s <=0.) hru(j)%lumv%grwat_s = hru(j)%topo%slope * .75"
    }
   ],
   "hru%lumv%grwat_spcon": [
@@ -46402,6 +47809,11 @@
     "line": 70,
     "procedure": "structure_set_parms",
     "raw": "hru(j)%lumv%grwat_spcon = grwaterway_db(istr)%grwat_spcon"
+   },
+   {
+    "line": 86,
+    "procedure": "structure_set_parms",
+    "raw": "if (hru(j)%lumv%grwat_spcon <= 0.) hru(j)%lumv%grwat_spcon = 0.005"
    }
   ],
   "hru%lumv%grwat_w": [
@@ -46426,6 +47838,21 @@
     "line": 37,
     "procedure": "structure_set_parms",
     "raw": "hru(j)%lumv%ldrain = 0"
+   },
+   {
+    "line": 221,
+    "procedure": "cal_parm_select",
+    "raw": "if (hru(ielem)%lumv%sdr_dep < soil(ielem)%phys(jj)%d) hru(ielem)%lumv%ldrain = jj"
+   },
+   {
+    "line": 494,
+    "procedure": "mgt_sched",
+    "raw": "if (hru(j)%lumv%sdr_dep < soil(j)%phys(jj)%d) hru(j)%lumv%ldrain = jj"
+   },
+   {
+    "line": 33,
+    "procedure": "structure_set_parms",
+    "raw": "if (hru(j)%lumv%sdr_dep < soil(j)%phys(jj)%d) hru(j)%lumv%ldrain = jj"
    }
   ],
   "hru%lumv%ngrwat": [
@@ -46588,6 +48015,16 @@
     "line": 375,
     "procedure": "plant_init",
     "raw": "hru(iihru)%lumv%usle_p = cons_prac(icp)%pfac"
+   },
+   {
+    "line": 1066,
+    "procedure": "actions",
+    "raw": "if (d_tbl%act(iac)%file_pointer == \"pasture\") hru(j)%lumv%usle_p = .5 * hru(j)%lumv%usle_p"
+   },
+   {
+    "line": 1083,
+    "procedure": "actions",
+    "raw": "if (d_tbl%act(iac)%file_pointer == \"sod_outlet\") hru(j)%lumv%usle_p = 2. * hru(j)%lumv%usle_p"
    }
   ],
   "hru%lumv%vfsch": [
@@ -46595,6 +48032,16 @@
     "line": 50,
     "procedure": "structure_set_parms",
     "raw": "hru(j)%lumv%vfsch = filtstrip_db(istr)%vfsch"
+   },
+   {
+    "line": 62,
+    "procedure": "structure_set_parms",
+    "raw": "if (hru(j)%lumv%vfsch <= 0.) hru(j)%lumv%vfsch = 0."
+   },
+   {
+    "line": 63,
+    "procedure": "structure_set_parms",
+    "raw": "if (hru(j)%lumv%vfsch > .95) hru(j)%lumv%vfsch = .95"
    }
   ],
   "hru%lumv%vfscon": [
@@ -46602,6 +48049,21 @@
     "line": 49,
     "procedure": "structure_set_parms",
     "raw": "hru(j)%lumv%vfscon = filtstrip_db(istr)%vfscon"
+   },
+   {
+    "line": 58,
+    "procedure": "structure_set_parms",
+    "raw": "if (hru(j)%lumv%vfscon <= 0) hru(j)%lumv%vfscon = 0.5"
+   },
+   {
+    "line": 59,
+    "procedure": "structure_set_parms",
+    "raw": "if (hru(j)%lumv%vfscon <= 0.1) hru(j)%lumv%vfscon = 0.1"
+   },
+   {
+    "line": 60,
+    "procedure": "structure_set_parms",
+    "raw": "if (hru(j)%lumv%vfscon > 0.95) hru(j)%lumv%vfscon = 0.95"
    }
   ],
   "hru%lumv%vfsi": [
@@ -46616,6 +48078,21 @@
     "line": 48,
     "procedure": "structure_set_parms",
     "raw": "hru(j)%lumv%vfsratio = filtstrip_db(istr)%vfsratio"
+   },
+   {
+    "line": 53,
+    "procedure": "structure_set_parms",
+    "raw": "if (hru(j)%lumv%vfsratio <= 0.) hru(j)%lumv%vfsratio = 0."
+   },
+   {
+    "line": 55,
+    "procedure": "structure_set_parms",
+    "raw": "if (hru(j)%lumv%vfsratio <= 0.) hru(j)%lumv%vfsratio = 0."
+   },
+   {
+    "line": 56,
+    "procedure": "structure_set_parms",
+    "raw": "if (hru(j)%lumv%vfsratio > 300) hru(j)%lumv%vfsratio = 300"
    }
   ],
   "hru%luse%cn_lu": [
@@ -47057,6 +48534,11 @@
     "line": 37,
     "procedure": "topohyd_init",
     "raw": "hru(ihru)%topo%lat_len = topo_db(itopohd_db)%lat_len"
+   },
+   {
+    "line": 38,
+    "procedure": "topohyd_init",
+    "raw": "if (hru(ihru)%topo%lat_len < 1.e-6) hru(ihru)%topo%lat_len = 50."
    }
   ],
   "hru%topo%name": [
@@ -47188,6 +48670,16 @@
     "line": 131,
     "procedure": "wet_initial",
     "raw": "hru(iihru)%wet_hc = wet_hyd(iihru)%k"
+   },
+   {
+    "line": 929,
+    "procedure": "actions",
+    "raw": "if (pudl_db(ipud)%wet_hc>0) hru(j)%wet_hc = pudl_db(ipud)%wet_hc"
+   },
+   {
+    "line": 597,
+    "procedure": "mgt_sched",
+    "raw": "if (pudl_db(ipud)%wet_hc>0) hru(j)%wet_hc = pudl_db(ipud)%wet_hc"
    }
   ],
   "hru%wet_obank_in": [
@@ -53256,6 +54748,11 @@
     "line": 86,
     "procedure": "swr_satexcess",
     "raw": "ht2%flo = ht2%flo + ul_excess * 10. * hru(ihru)%area_ha"
+   },
+   {
+    "line": 122,
+    "procedure": "res_hydro",
+    "raw": "if (wbody%flo > evol_m3) ht2%flo = ht2%flo + (wbody%flo - evol_m3)"
    }
   ],
   "ht2%nh3": [
@@ -53430,6 +54927,21 @@
     "line": 273,
     "procedure": "ch_watqual4",
     "raw": "ht3%dox = wq_semianalyt (tday, rt_delt, factm, factk, ht3%dox, ht3%dox)"
+   },
+   {
+    "line": 146,
+    "procedure": "ch_watqual4",
+    "raw": "if (ht3%dox < 0.001) ht3%dox = 0.001"
+   },
+   {
+    "line": 147,
+    "procedure": "ch_watqual4",
+    "raw": "if (ht3%dox > 30.) ht3%dox = 30."
+   },
+   {
+    "line": 274,
+    "procedure": "ch_watqual4",
+    "raw": "if (ht3%dox <0.) ht3%dox = 0."
    }
   ],
   "ht3%nh3": [
@@ -53442,6 +54954,11 @@
     "line": 281,
     "procedure": "ch_watqual4",
     "raw": "ht3%nh3 = wq_semianalyt (tday, rt_delt, factm, 0., ht3%nh3, ammoin)"
+   },
+   {
+    "line": 282,
+    "procedure": "ch_watqual4",
+    "raw": "if (ht3%nh3 < 1.e-6) ht3%nh3 = 0."
    }
   ],
   "ht3%no2": [
@@ -53454,6 +54971,11 @@
     "line": 286,
     "procedure": "ch_watqual4",
     "raw": "ht3%no2 = wq_semianalyt (tday, rt_delt, factm, 0., ht3%no2, ht3%no2)"
+   },
+   {
+    "line": 287,
+    "procedure": "ch_watqual4",
+    "raw": "if (ht3%no2 < 1.e-6) ht3%no2 = 0."
    }
   ],
   "ht3%no3": [
@@ -53466,6 +54988,11 @@
     "line": 293,
     "procedure": "ch_watqual4",
     "raw": "ht3%no3 = wq_semianalyt (tday, rt_delt, factm, 0., ht3%no3, ht3%no3)"
+   },
+   {
+    "line": 294,
+    "procedure": "ch_watqual4",
+    "raw": "if (ht3%no3 < 1.e-6) ht3%no3 = 0."
    }
   ],
   "ht3%orgn": [
@@ -53478,6 +55005,11 @@
     "line": 258,
     "procedure": "ch_watqual4",
     "raw": "ht3%orgn = wq_semianalyt (tday, rt_delt, factm, factk, ht3%orgn, ht3%orgn)"
+   },
+   {
+    "line": 259,
+    "procedure": "ch_watqual4",
+    "raw": "if (ht3%orgn <0.) ht3%orgn = 0."
    }
   ],
   "ht3%sedp": [
@@ -53490,6 +55022,11 @@
     "line": 307,
     "procedure": "ch_watqual4",
     "raw": "ht3%sedp = wq_semianalyt (tday, rt_delt, factm, factk, ht3%sedp, ht3%sedp)"
+   },
+   {
+    "line": 308,
+    "procedure": "ch_watqual4",
+    "raw": "if (ht3%sedp < 1.e-6) ht3%sedp = 0."
    }
   ],
   "ht3%solp": [
@@ -53502,6 +55039,11 @@
     "line": 322,
     "procedure": "ch_watqual4",
     "raw": "ht3%solp = ht3%solp + (xx + yy - zz) * tday"
+   },
+   {
+    "line": 323,
+    "procedure": "ch_watqual4",
+    "raw": "if (ht3%solp < 1.e-6) ht3%solp = 0."
    }
   ],
   "ht4": [
@@ -53861,6 +55403,13 @@
     "line": 757,
     "procedure": "hru_control",
     "raw": "hwb_d(j)%qtile = qtile"
+   }
+  ],
+  "hwb_d%satex": [
+   {
+    "line": 767,
+    "procedure": "hru_control",
+    "raw": "if (ires<1) hwb_d(j)%satex = satexq(j)"
    }
   ],
   "hwb_d%satex_chan": [
@@ -56326,6 +57875,16 @@
     "line": 26,
     "procedure": "calsoft_control",
     "raw": "icvmax = 0"
+   },
+   {
+    "line": 112,
+    "procedure": "calsoft_control",
+    "raw": "if (chcal(ireg)%ord(iord)%aa%chw > 1.e-6) icvmax = icvmax + 1"
+   },
+   {
+    "line": 149,
+    "procedure": "calsoft_control",
+    "raw": "if (chcal(ireg)%ord(iord)%aa%chw > 1.e-6) icvmax = icvmax + 1"
    }
   ],
   "id": [
@@ -56454,6 +58013,11 @@
     "line": 237,
     "procedure": "ru_control",
     "raw": "iday_cur = ob(icmd)%day_cur"
+   },
+   {
+    "line": 51,
+    "procedure": "flow_hyd_ru_hru",
+    "raw": "if (iday_cur > bsn_prm%day_lag_mx) iday_cur = 1"
    }
   ],
   "iday_prev": [
@@ -56466,6 +58030,16 @@
     "line": 52,
     "procedure": "flow_hyd_ru_hru",
     "raw": "iday_prev = iday_prev + 1"
+   },
+   {
+    "line": 29,
+    "procedure": "flow_hyd_ru_hru",
+    "raw": "if (iday_prev < 1) iday_prev = bsn_prm%day_lag_mx"
+   },
+   {
+    "line": 53,
+    "procedure": "flow_hyd_ru_hru",
+    "raw": "if (iday_prev > bsn_prm%day_lag_mx) iday_prev = 1"
    }
   ],
   "iday_sh": [
@@ -56606,6 +58180,11 @@
     "line": 407,
     "procedure": "hyd_connect",
     "raw": "idone = 0"
+   },
+   {
+    "line": 458,
+    "procedure": "hyd_connect",
+    "raw": "if (iobj_tot == sp_ob%objs) idone = 1"
    }
   ],
   "idot": [
@@ -57504,6 +59083,11 @@
     "line": 192,
     "procedure": "et_pot",
     "raw": "igrocom = 0"
+   },
+   {
+    "line": 194,
+    "procedure": "et_pot",
+    "raw": "if (pcom(j)%plcur(ipl)%gro == \"y\") igrocom = 1"
    }
   ],
   "igrow": [
@@ -60934,6 +62518,36 @@
     "line": 166,
     "procedure": "salt_irrig",
     "raw": "ion_mass = (salt_conc*irrig_volume) / 1000."
+   },
+   {
+    "line": 74,
+    "procedure": "cs_irrig",
+    "raw": "if(ion_mass.lt.0) ion_mass = 0."
+   },
+   {
+    "line": 102,
+    "procedure": "cs_irrig",
+    "raw": "if(ion_mass.lt.0) ion_mass = 0."
+   },
+   {
+    "line": 138,
+    "procedure": "cs_irrig",
+    "raw": "if(ion_mass.lt.0) ion_mass = 0."
+   },
+   {
+    "line": 74,
+    "procedure": "salt_irrig",
+    "raw": "if(ion_mass.lt.0) ion_mass = 0."
+   },
+   {
+    "line": 102,
+    "procedure": "salt_irrig",
+    "raw": "if(ion_mass.lt.0) ion_mass = 0."
+   },
+   {
+    "line": 139,
+    "procedure": "salt_irrig",
+    "raw": "if(ion_mass.lt.0) ion_mass = 0."
    }
   ],
   "ionstr": [
@@ -61683,6 +63297,26 @@
     "line": 53,
     "procedure": "wetland_control",
     "raw": "ires = hru(j)%dbs%surf_stor"
+   },
+   {
+    "line": 736,
+    "procedure": "conditions",
+    "raw": "if (ires == 0) ires = ob_cur"
+   },
+   {
+    "line": 786,
+    "procedure": "conditions",
+    "raw": "if (ires == 0) ires = ob_cur"
+   },
+   {
+    "line": 798,
+    "procedure": "conditions",
+    "raw": "if (ires == 0) ires = ob_cur"
+   },
+   {
+    "line": 812,
+    "procedure": "conditions",
+    "raw": "if (ires == 0) ires = ob_cur"
    }
   ],
   "irgwcs": [
@@ -61756,6 +63390,26 @@
     "line": 449,
     "procedure": "gwflow_pump_allo",
     "raw": "irr_mass(s) = irr_mass(s) - mass_diff"
+   },
+   {
+    "line": 128,
+    "procedure": "gwflow_pump_allo",
+    "raw": "if(irr_mass(s).lt.0) irr_mass(s) = 0."
+   },
+   {
+    "line": 254,
+    "procedure": "gwflow_pump_allo",
+    "raw": "if(irr_mass(s).lt.0) irr_mass(s) = 0."
+   },
+   {
+    "line": 376,
+    "procedure": "gwflow_pump_allo",
+    "raw": "if(irr_mass(s).lt.0) irr_mass(s) = 0."
+   },
+   {
+    "line": 450,
+    "procedure": "gwflow_pump_allo",
+    "raw": "if(irr_mass(s).lt.0) irr_mass(s) = 0."
    }
   ],
   "irr_mm": [
@@ -63042,6 +64696,11 @@
     "line": 123,
     "procedure": "cli_pmeas",
     "raw": "iss = iss + 1"
+   },
+   {
+    "line": 124,
+    "procedure": "cli_pmeas",
+    "raw": "if (iss > time%step) iss = 1"
    }
   ],
   "ist": [
@@ -63905,6 +65564,11 @@
     "line": 25,
     "procedure": "read_mgtops",
     "raw": "iyear = 1"
+   },
+   {
+    "line": 39,
+    "procedure": "read_mgtops",
+    "raw": "if (sched(isched)%mgt_ops(iop)%op == \"skip\") iyear = iyear + 1"
    }
   ],
   "iyr": [
@@ -65265,6 +66929,211 @@
     "line": 52,
     "procedure": "wetland_control",
     "raw": "j = ihru"
+   },
+   {
+    "line": 127,
+    "procedure": "actions",
+    "raw": "if (j == 0) j = ob_cur"
+   },
+   {
+    "line": 300,
+    "procedure": "actions",
+    "raw": "if (j == 0) j = ob_cur"
+   },
+   {
+    "line": 333,
+    "procedure": "actions",
+    "raw": "if (j == 0) j = ob_cur"
+   },
+   {
+    "line": 364,
+    "procedure": "actions",
+    "raw": "if (j == 0) j = ob_cur"
+   },
+   {
+    "line": 388,
+    "procedure": "actions",
+    "raw": "if (j == 0) j = ob_cur"
+   },
+   {
+    "line": 445,
+    "procedure": "actions",
+    "raw": "if (j == 0) j = ob_cur"
+   },
+   {
+    "line": 530,
+    "procedure": "actions",
+    "raw": "if (j == 0) j = ob_cur"
+   },
+   {
+    "line": 561,
+    "procedure": "actions",
+    "raw": "if (j == 0) j = ob_cur"
+   },
+   {
+    "line": 647,
+    "procedure": "actions",
+    "raw": "if (j == 0) j = ob_cur"
+   },
+   {
+    "line": 654,
+    "procedure": "actions",
+    "raw": "if (j == 0) j = ob_cur"
+   },
+   {
+    "line": 661,
+    "procedure": "actions",
+    "raw": "if (j == 0) j = ob_cur"
+   },
+   {
+    "line": 668,
+    "procedure": "actions",
+    "raw": "if (j == 0) j = ob_cur"
+   },
+   {
+    "line": 675,
+    "procedure": "actions",
+    "raw": "if (j == 0) j = ob_cur"
+   },
+   {
+    "line": 682,
+    "procedure": "actions",
+    "raw": "if (j == 0) j = ob_cur"
+   },
+   {
+    "line": 704,
+    "procedure": "actions",
+    "raw": "if (j == 0) j = ob_cur"
+   },
+   {
+    "line": 720,
+    "procedure": "actions",
+    "raw": "if (j == 0) j = ob_cur"
+   },
+   {
+    "line": 732,
+    "procedure": "actions",
+    "raw": "if (j == 0) j = ob_cur"
+   },
+   {
+    "line": 761,
+    "procedure": "actions",
+    "raw": "if (j == 0) j = ob_cur"
+   },
+   {
+    "line": 789,
+    "procedure": "actions",
+    "raw": "if (j == 0) j = ob_cur"
+   },
+   {
+    "line": 802,
+    "procedure": "actions",
+    "raw": "if (j == 0) j = ob_cur"
+   },
+   {
+    "line": 833,
+    "procedure": "actions",
+    "raw": "if (j == 0) j = ob_cur"
+   },
+   {
+    "line": 850,
+    "procedure": "actions",
+    "raw": "if (j == 0) j = ob_cur"
+   },
+   {
+    "line": 868,
+    "procedure": "actions",
+    "raw": "if (j == 0) j = ob_cur"
+   },
+   {
+    "line": 880,
+    "procedure": "actions",
+    "raw": "if (j == 0) j = ob_cur"
+   },
+   {
+    "line": 898,
+    "procedure": "actions",
+    "raw": "if (j == 0) j = ob_cur"
+   },
+   {
+    "line": 918,
+    "procedure": "actions",
+    "raw": "if (j == 0) j = ob_cur"
+   },
+   {
+    "line": 968,
+    "procedure": "actions",
+    "raw": "if (j == 0) j = ob_cur"
+   },
+   {
+    "line": 1014,
+    "procedure": "actions",
+    "raw": "if (j == 0) j = ob_cur"
+   },
+   {
+    "line": 1029,
+    "procedure": "actions",
+    "raw": "if (j == 0) j = ob_cur"
+   },
+   {
+    "line": 1045,
+    "procedure": "actions",
+    "raw": "if (j == 0) j = ob_cur"
+   },
+   {
+    "line": 1060,
+    "procedure": "actions",
+    "raw": "if (j == 0) j = ob_cur"
+   },
+   {
+    "line": 1077,
+    "procedure": "actions",
+    "raw": "if (j == 0) j = ob_cur"
+   },
+   {
+    "line": 1094,
+    "procedure": "actions",
+    "raw": "if (j == 0) j = ob_cur"
+   },
+   {
+    "line": 1115,
+    "procedure": "actions",
+    "raw": "if (j == 0) j = ob_cur"
+   },
+   {
+    "line": 1134,
+    "procedure": "actions",
+    "raw": "if (j == 0) j = ob_cur"
+   },
+   {
+    "line": 1153,
+    "procedure": "actions",
+    "raw": "if (j == 0) j = ob_cur"
+   },
+   {
+    "line": 1173,
+    "procedure": "actions",
+    "raw": "if (j == 0) j = ob_cur"
+   },
+   {
+    "line": 1180,
+    "procedure": "actions",
+    "raw": "if (j == 0) j = ob_cur"
+   },
+   {
+    "line": 1206,
+    "procedure": "actions",
+    "raw": "if (j == 0) j = ob_cur"
+   },
+   {
+    "line": 1228,
+    "procedure": "actions",
+    "raw": "if (j == 0) j = ob_cur"
+   },
+   {
+    "line": 1247,
+    "procedure": "actions",
+    "raw": "if (j == 0) j = ob_cur"
    }
   ],
   "jday": [
@@ -65674,6 +67543,11 @@
     "line": 144,
     "procedure": "ero_ovrsed",
     "raw": "ke_direct = 0."
+   },
+   {
+    "line": 133,
+    "procedure": "ero_ovrsed",
+    "raw": "if(ke_direct<0.) ke_direct = 0."
    }
   ],
   "ke_leaf": [
@@ -65686,6 +67560,11 @@
     "line": 145,
     "procedure": "ero_ovrsed",
     "raw": "ke_leaf = 0."
+   },
+   {
+    "line": 137,
+    "procedure": "ero_ovrsed",
+    "raw": "if (ke_leaf<0) ke_leaf = 0."
    }
   ],
   "ke_total": [
@@ -65933,6 +67812,11 @@
     "line": 24,
     "procedure": "zero2",
     "raw": "lagyld = 0."
+   },
+   {
+    "line": 59,
+    "procedure": "swr_latsed",
+    "raw": "if (lagyld(j) < 0.) lagyld(j) = 0.0"
    }
   ],
   "lai_drop": [
@@ -66035,6 +67919,11 @@
     "line": 161,
     "procedure": "ch_watqual4",
     "raw": "lambda = ch_nut(jnut)%lambda0"
+   },
+   {
+    "line": 164,
+    "procedure": "ch_watqual4",
+    "raw": "if (lambda > ch_nut(jnut)%lambda0) lambda = ch_nut(jnut)%lambda0"
    }
   ],
   "lamda": [
@@ -66151,6 +68040,16 @@
     "line": 113,
     "procedure": "swr_percmicro",
     "raw": "latlyr = sw_excess * (1. - ratio)"
+   },
+   {
+    "line": 72,
+    "procedure": "swr_percmicro",
+    "raw": "if (latlyr < 0.) latlyr = 0."
+   },
+   {
+    "line": 73,
+    "procedure": "swr_percmicro",
+    "raw": "if (latlyr > sw_excess) latlyr = sw_excess"
    }
   ],
   "latno3": [
@@ -66188,6 +68087,11 @@
     "line": 50,
     "procedure": "zero0",
     "raw": "latno3 = 0."
+   },
+   {
+    "line": 66,
+    "procedure": "swr_substor",
+    "raw": "if (latno3(j) < 1.e-6) latno3(j) = 0."
    }
   ],
   "latq": [
@@ -66210,6 +68114,16 @@
     "line": 61,
     "procedure": "swr_substor",
     "raw": "latq(j) = bss(1,j) * hru(j)%hyd%lat_ttime"
+   },
+   {
+    "line": 128,
+    "procedure": "swr_percmain",
+    "raw": "if (latq(j) < 1.e-6) latq(j) = 0."
+   },
+   {
+    "line": 65,
+    "procedure": "swr_substor",
+    "raw": "if (latq(j) < 1.e-6) latq(j) = 0."
    }
   ],
   "latqcs": [
@@ -72365,6 +74279,11 @@
     "line": 164,
     "procedure": "mgt_newtillmix_cswat1",
     "raw": "mix_rock = mix_rock + frac_mixed * soil(jj)%phys(l)%rock * sol_mass(l) / 100."
+   },
+   {
+    "line": 155,
+    "procedure": "mgt_newtillmix_cswat0",
+    "raw": "if (.not. bio_mix_event) mix_rock = mix_rock + frac_mixed * soil(jj)%phys(l)%rock * sol_mass(l) / 100."
    }
   ],
   "mix_rsd": [
@@ -73092,6 +75011,11 @@
     "line": 170,
     "procedure": "hru_control",
     "raw": "nd_30 = nd_30 + 1"
+   },
+   {
+    "line": 171,
+    "procedure": "hru_control",
+    "raw": "if (nd_30 > 30) nd_30 = 1"
    }
   ],
   "nda": [
@@ -73168,6 +75092,13 @@
     "line": 440,
     "procedure": "mgt_sched",
     "raw": "ndeat(j) = 0"
+   }
+  ],
+  "ndmo": [
+   {
+    "line": 227,
+    "procedure": "time_control",
+    "raw": "if (time%yrs > pco%nyskip) ndmo(time%mo) = ndmo(time%mo) + 1"
    }
   ],
   "net_eff": [
@@ -73696,6 +75627,11 @@
     "line": 54,
     "procedure": "gwflow_chan_read",
     "raw": "nobs = 0"
+   },
+   {
+    "line": 74,
+    "procedure": "gwflow_chan_read",
+    "raw": "if(obs > 0) nobs = nobs + 1"
    }
   ],
   "nota": [
@@ -73797,6 +75733,11 @@
     "line": 59,
     "procedure": "sim_initday",
     "raw": "nplnt = 0."
+   },
+   {
+    "line": 88,
+    "procedure": "pl_nup",
+    "raw": "if (nplnt(j) < 0.) nplnt(j) = 0."
    }
   ],
   "nplt": [
@@ -74128,6 +76069,11 @@
     "line": 68,
     "procedure": "hru_dtbl_actions_init",
     "raw": "num_fut = num_fut + 1"
+   },
+   {
+    "line": 58,
+    "procedure": "hru_dtbl_actions_init",
+    "raw": "if (dtbl_lum(id)%act(iac)%typ == \"fert_future\") num_fut = num_fut + 1"
    }
   ],
   "num_hru": [
@@ -74496,6 +76442,16 @@
     "line": 100,
     "procedure": "command",
     "raw": "ob(icmd)%day_cur = ob(icmd)%day_cur + 1"
+   },
+   {
+    "line": 95,
+    "procedure": "command",
+    "raw": "if (ob(icmd)%day_cur > ob(icmd)%day_max) ob(icmd)%day_cur = 1"
+   },
+   {
+    "line": 101,
+    "procedure": "command",
+    "raw": "if (ob(icmd)%day_cur > ob(icmd)%day_max) ob(icmd)%day_cur = 1"
    }
   ],
   "ob%day_max": [
@@ -76684,6 +78640,211 @@
     "line": 148,
     "procedure": "gwflow_rech",
     "raw": "ob_num = ob_num + 1"
+   },
+   {
+    "line": 68,
+    "procedure": "conditions",
+    "raw": "if (ob_num == 0) ob_num = ob_cur"
+   },
+   {
+    "line": 89,
+    "procedure": "conditions",
+    "raw": "if (ob_num == 0) ob_num = ob_cur"
+   },
+   {
+    "line": 106,
+    "procedure": "conditions",
+    "raw": "if (ob_num == 0) ob_num = ob_cur"
+   },
+   {
+    "line": 123,
+    "procedure": "conditions",
+    "raw": "if (ob_num == 0) ob_num = ob_cur"
+   },
+   {
+    "line": 146,
+    "procedure": "conditions",
+    "raw": "if (ob_num == 0) ob_num = ob_cur"
+   },
+   {
+    "line": 161,
+    "procedure": "conditions",
+    "raw": "if (ob_num == 0) ob_num = ob_cur"
+   },
+   {
+    "line": 176,
+    "procedure": "conditions",
+    "raw": "if (ob_num == 0) ob_num = ob_cur"
+   },
+   {
+    "line": 191,
+    "procedure": "conditions",
+    "raw": "if (ob_num == 0) ob_num = ob_cur"
+   },
+   {
+    "line": 204,
+    "procedure": "conditions",
+    "raw": "if (ob_num == 0) ob_num = ob_cur"
+   },
+   {
+    "line": 228,
+    "procedure": "conditions",
+    "raw": "if (ob_num == 0) ob_num = ob_cur"
+   },
+   {
+    "line": 237,
+    "procedure": "conditions",
+    "raw": "if (ob_num == 0) ob_num = ob_cur"
+   },
+   {
+    "line": 246,
+    "procedure": "conditions",
+    "raw": "if (ob_num == 0) ob_num = ob_cur"
+   },
+   {
+    "line": 255,
+    "procedure": "conditions",
+    "raw": "if (ob_num == 0) ob_num = ob_cur"
+   },
+   {
+    "line": 271,
+    "procedure": "conditions",
+    "raw": "if (ob_num == 0) ob_num = ob_cur"
+   },
+   {
+    "line": 278,
+    "procedure": "conditions",
+    "raw": "if (ob_num == 0) ob_num = ob_cur"
+   },
+   {
+    "line": 286,
+    "procedure": "conditions",
+    "raw": "if (ob_num == 0) ob_num = ob_cur"
+   },
+   {
+    "line": 327,
+    "procedure": "conditions",
+    "raw": "if (ob_num == 0) ob_num = ob_cur"
+   },
+   {
+    "line": 336,
+    "procedure": "conditions",
+    "raw": "if (ob_num == 0) ob_num = ob_cur"
+   },
+   {
+    "line": 363,
+    "procedure": "conditions",
+    "raw": "if (ob_num == 0) ob_num = ob_cur"
+   },
+   {
+    "line": 372,
+    "procedure": "conditions",
+    "raw": "if (ob_num == 0) ob_num = ob_cur"
+   },
+   {
+    "line": 379,
+    "procedure": "conditions",
+    "raw": "if (ob_num == 0) ob_num = ob_cur"
+   },
+   {
+    "line": 386,
+    "procedure": "conditions",
+    "raw": "if (ob_num == 0) ob_num = ob_cur"
+   },
+   {
+    "line": 393,
+    "procedure": "conditions",
+    "raw": "if (ob_num == 0) ob_num = ob_cur"
+   },
+   {
+    "line": 400,
+    "procedure": "conditions",
+    "raw": "if (ob_num == 0) ob_num = ob_cur"
+   },
+   {
+    "line": 407,
+    "procedure": "conditions",
+    "raw": "if (ob_num == 0) ob_num = ob_cur"
+   },
+   {
+    "line": 419,
+    "procedure": "conditions",
+    "raw": "if (ob_num == 0) ob_num = ob_cur"
+   },
+   {
+    "line": 427,
+    "procedure": "conditions",
+    "raw": "if (ob_num == 0) ob_num = ob_cur"
+   },
+   {
+    "line": 449,
+    "procedure": "conditions",
+    "raw": "if (ob_num == 0) ob_num = ob_cur"
+   },
+   {
+    "line": 456,
+    "procedure": "conditions",
+    "raw": "if (ob_num == 0) ob_num = ob_cur"
+   },
+   {
+    "line": 463,
+    "procedure": "conditions",
+    "raw": "if (ob_num == 0) ob_num = ob_cur"
+   },
+   {
+    "line": 613,
+    "procedure": "conditions",
+    "raw": "if (ob_num == 0) ob_num = ob_cur"
+   },
+   {
+    "line": 622,
+    "procedure": "conditions",
+    "raw": "if (ob_num == 0) ob_num = ob_cur"
+   },
+   {
+    "line": 629,
+    "procedure": "conditions",
+    "raw": "if (ob_num == 0) ob_num = ob_cur"
+   },
+   {
+    "line": 636,
+    "procedure": "conditions",
+    "raw": "if (ob_num == 0) ob_num = ob_cur"
+   },
+   {
+    "line": 643,
+    "procedure": "conditions",
+    "raw": "if (ob_num == 0) ob_num = ob_cur"
+   },
+   {
+    "line": 650,
+    "procedure": "conditions",
+    "raw": "if (ob_num == 0) ob_num = ob_cur"
+   },
+   {
+    "line": 663,
+    "procedure": "conditions",
+    "raw": "if (ob_num == 0) ob_num = ob_cur"
+   },
+   {
+    "line": 674,
+    "procedure": "conditions",
+    "raw": "if (ob_num == 0) ob_num = ob_cur"
+   },
+   {
+    "line": 693,
+    "procedure": "conditions",
+    "raw": "if (ob_num == 0) ob_num = ob_cur"
+   },
+   {
+    "line": 722,
+    "procedure": "conditions",
+    "raw": "if (ob_num == 0) ob_num = ob_cur"
+   },
+   {
+    "line": 777,
+    "procedure": "conditions",
+    "raw": "if (ob_num == 0) ob_num = ob_cur"
    }
   ],
   "ob_out%hydno": [
@@ -76783,6 +78944,11 @@
     "line": 75,
     "procedure": "object_read_output",
     "raw": "ob_out(i)%objno = sp_ob1%chandeg + ob_out(i)%obtypno - 1"
+   },
+   {
+    "line": 59,
+    "procedure": "object_read_output",
+    "raw": "if (ob_out(i)%obtypno == 0) ob_out(i)%objno = 0"
    }
   ],
   "obcs%hcsin_a": [
@@ -76944,6 +79110,16 @@
     "line": 67,
     "procedure": "sd_channel_control3",
     "raw": "obcs(icmd)%hd(:) = hin_csz"
+   },
+   {
+    "line": 369,
+    "procedure": "command",
+    "raw": "if (cs_db%num_tot > 0) obcs(icmd)%hd(1) = hin_csz"
+   },
+   {
+    "line": 259,
+    "procedure": "res_control",
+    "raw": "if (cs_db%num_tot > 0) obcs(icmd)%hd(1) = obcs(icmd)%hin(1)"
    }
   ],
   "obcs%hd%cs": [
@@ -77779,6 +79955,21 @@
     "line": 2001,
     "procedure": "gwflow_output_aa",
     "raw": "obs_temp = -99."
+   },
+   {
+    "line": 707,
+    "procedure": "gwflow_output_day",
+    "raw": "if(gw_heat_flag == 1) obs_temp = gw_obs_temp(k)"
+   },
+   {
+    "line": 1386,
+    "procedure": "gwflow_output_mon",
+    "raw": "if(gw_heat_flag == 1) obs_temp = gwheat_state(i)%tpmo"
+   },
+   {
+    "line": 2002,
+    "procedure": "gwflow_output_aa",
+    "raw": "if(gw_heat_flag == 1) obs_temp = gw_obs_temp_aa(k) / nbyr_r"
    }
   ],
   "obs_vals": [
@@ -77805,6 +79996,11 @@
     "line": 148,
     "procedure": "carbon_bsn_read",
     "raw": "org_allo(layer_id)%a1co2 = r_a1co2"
+   },
+   {
+    "line": 526,
+    "procedure": "cal_parm_select",
+    "raw": "if (ly >= 1 .and. ly <= size(org_allo)) org_allo(ly)%a1co2 = chg_par(org_allo(ly)%a1co2, chg_typ, chg_val, absmin, absmax)"
    }
   ],
   "org_allo%abco2": [
@@ -77817,6 +80013,11 @@
     "line": 459,
     "procedure": "cbn_zhang2",
     "raw": "org_allo(cf_lyr)%abco2 = 0.17 + 0.0068 * soil(j)%phys(k)%sand"
+   },
+   {
+    "line": 532,
+    "procedure": "cal_parm_select",
+    "raw": "if (ly >= 1 .and. ly <= size(org_allo)) org_allo(ly)%abco2 = chg_par(org_allo(ly)%abco2, chg_typ, chg_val, absmin, absmax)"
    }
   ],
   "org_allo%abp": [
@@ -77851,6 +80052,11 @@
     "line": 150,
     "procedure": "carbon_bsn_read",
     "raw": "org_allo(layer_id)%apco2 = r_apco2"
+   },
+   {
+    "line": 530,
+    "procedure": "cal_parm_select",
+    "raw": "if (ly >= 1 .and. ly <= size(org_allo)) org_allo(ly)%apco2 = chg_par(org_allo(ly)%apco2, chg_typ, chg_val, absmin, absmax)"
    }
   ],
   "org_allo%asco2": [
@@ -77858,6 +80064,11 @@
     "line": 149,
     "procedure": "carbon_bsn_read",
     "raw": "org_allo(layer_id)%asco2 = r_asco2"
+   },
+   {
+    "line": 528,
+    "procedure": "cal_parm_select",
+    "raw": "if (ly >= 1 .and. ly <= size(org_allo)) org_allo(ly)%asco2 = chg_par(org_allo(ly)%asco2, chg_typ, chg_val, absmin, absmax)"
    }
   ],
   "org_allo%asp": [
@@ -78776,6 +80987,11 @@
     "line": 485,
     "procedure": "cbn_zhang2",
     "raw": "org_tran%lmctp = soil1(j)%meta(k)%c * org_con%x1"
+   },
+   {
+    "line": 486,
+    "procedure": "cbn_zhang2",
+    "raw": "if (org_tran%lmctp <= 1.e-6) org_tran%lmctp = 0."
    }
   ],
   "org_tran%lmntp": [
@@ -78920,6 +81136,11 @@
     "line": 171,
     "procedure": "climate_control",
     "raw": "out_bounds = \"n\""
+   },
+   {
+    "line": 83,
+    "procedure": "cli_precip_control",
+    "raw": "if (yrs_to_start > pcp(ipg)%end_yr - pcp(ipg)%start_yr + 1) out_bounds = \"y\""
    }
   ],
   "out_path": [
@@ -78996,6 +81217,11 @@
     "line": 155,
     "procedure": "ch_rtmusk",
     "raw": "outflo = scoef * tot_stor(jrch)%flo"
+   },
+   {
+    "line": 140,
+    "procedure": "ch_rthr",
+    "raw": "if (outflo < 1.e-12) outflo = 0."
    }
   ],
   "outflo_om": [
@@ -79346,6 +81572,11 @@
     "line": 91,
     "procedure": "ch_rtpath",
     "raw": "path_tot = Max(0., path_tot)"
+   },
+   {
+    "line": 97,
+    "procedure": "ch_rtpath",
+    "raw": "if (path_tot < 1.e-6) path_tot = 0.0"
    }
   ],
   "path_work": [
@@ -79368,6 +81599,16 @@
     "line": 75,
     "procedure": "init_output_path",
     "raw": "path_work(path_len:path_len) = ' '"
+   },
+   {
+    "line": 45,
+    "procedure": "init_output_path",
+    "raw": "if (path_work(i:i) == '/') path_work(i:i) = '\\'"
+   },
+   {
+    "line": 63,
+    "procedure": "init_output_path",
+    "raw": "if (path_work(i:i) == '\\') path_work(i:i) = '/'"
    }
   ],
   "pb": [
@@ -79595,6 +81836,13 @@
     "raw": "pco%cs_wet%already_read_in = .true."
    }
   ],
+  "pco%day_end": [
+   {
+    "line": 786,
+    "procedure": "basin_print_codes_read",
+    "raw": "if (pco%day_end == 0) pco%day_end = 366"
+   }
+  ],
   "pco%day_print": [
    {
     "line": 204,
@@ -79612,6 +81860,13 @@
     "line": 209,
     "procedure": "time_control",
     "raw": "pco%day_print_over = \"y\""
+   }
+  ],
+  "pco%day_start": [
+   {
+    "line": 785,
+    "procedure": "basin_print_codes_read",
+    "raw": "if (pco%day_start == 0) pco%day_start = 1"
    }
   ],
   "pco%gwflow_flux%already_read_in": [
@@ -79663,6 +81918,13 @@
     "raw": "pco%hyd%already_read_in = .true."
    }
   ],
+  "pco%int_day": [
+   {
+    "line": 789,
+    "procedure": "basin_print_codes_read",
+    "raw": "if (pco%int_day <= 0) pco%int_day = 1"
+   }
+  ],
   "pco%int_day_cur": [
    {
     "line": 790,
@@ -79673,6 +81935,11 @@
     "line": 211,
     "procedure": "time_control",
     "raw": "pco%int_day_cur = pco%int_day_cur + 1"
+   },
+   {
+    "line": 212,
+    "procedure": "time_control",
+    "raw": "if (pco%int_day_cur > pco%int_day) pco%int_day_cur = 1"
    }
   ],
   "pco%ls_bsn%already_read_in": [
@@ -79974,6 +82241,20 @@
     "raw": "pco%wb_sd%already_read_in = .true."
    }
   ],
+  "pco%yrc_end": [
+   {
+    "line": 788,
+    "procedure": "basin_print_codes_read",
+    "raw": "if (pco%yrc_end == 0) pco%yrc_end = time%yrc + time%nbyr"
+   }
+  ],
+  "pco%yrc_start": [
+   {
+    "line": 787,
+    "procedure": "basin_print_codes_read",
+    "raw": "if (pco%yrc_start == 0) pco%yrc_start = time%yrc"
+   }
+  ],
   "pcom": [
    {
     "line": 23,
@@ -80193,6 +82474,51 @@
     "line": 53,
     "procedure": "hru_dtbl_actions_init",
     "raw": "pcom(ihru)%dtbl(iauto)%days_act = 0"
+   },
+   {
+    "line": 294,
+    "procedure": "actions",
+    "raw": "if (iac > 1) pcom(j)%dtbl(idtbl)%days_act(iac-1) =  0"
+   },
+   {
+    "line": 327,
+    "procedure": "actions",
+    "raw": "if (iac > 1) pcom(j)%dtbl(idtbl)%days_act(iac-1) =  0"
+   },
+   {
+    "line": 352,
+    "procedure": "actions",
+    "raw": "if (iac > 1) pcom(j)%dtbl(idtbl)%days_act(iac-1) =  0"
+   },
+   {
+    "line": 382,
+    "procedure": "actions",
+    "raw": "if (iac > 1) pcom(j)%dtbl(idtbl)%days_act(iac-1) =  0"
+   },
+   {
+    "line": 440,
+    "procedure": "actions",
+    "raw": "if (iac > 1) pcom(j)%dtbl(idtbl)%days_act(iac-1) =  0"
+   },
+   {
+    "line": 524,
+    "procedure": "actions",
+    "raw": "if (iac > 1) pcom(j)%dtbl(idtbl)%days_act(iac-1) =  0"
+   },
+   {
+    "line": 555,
+    "procedure": "actions",
+    "raw": "if (iac > 1) pcom(j)%dtbl(idtbl)%days_act(iac-1) =  0"
+   },
+   {
+    "line": 641,
+    "procedure": "actions",
+    "raw": "if (iac > 1) pcom(j)%dtbl(idtbl)%days_act(iac-1) =  0"
+   },
+   {
+    "line": 1262,
+    "procedure": "actions",
+    "raw": "if (iac > 1) pcom(j)%dtbl(idtbl)%days_act(iac-1) =  0"
    }
   ],
   "pcom%dtbl%num_actions": [
@@ -80476,6 +82802,11 @@
     "line": 349,
     "procedure": "time_control",
     "raw": "pcom(j)%plcur(ipl)%curyr_mat = Min(pcom(j)%plcur(ipl)%curyr_mat,pldb(idp)%mat_yrs)"
+   },
+   {
+    "line": 111,
+    "procedure": "pl_leaf_gro",
+    "raw": "if (pcom(j)%plcur(ipl)%curyr_mat < 1) pcom(j)%plcur(ipl)%curyr_mat = 1"
    }
   ],
   "pcom%plcur%epco": [
@@ -80836,6 +83167,11 @@
     "line": 147,
     "procedure": "mgt_sched",
     "raw": "pcom(j)%plcur(ipl)%mseas = \"n\""
+   },
+   {
+    "line": 150,
+    "procedure": "mgt_sched",
+    "raw": "if (mgt%op3 == 1) pcom(j)%plcur(ipl)%mseas = \"y\""
    }
   ],
   "pcom%plcur%pest_stress": [
@@ -81155,6 +83491,16 @@
     "line": 307,
     "procedure": "plant_init",
     "raw": "pcom(j)%plg(ipl)%lai = 0."
+   },
+   {
+    "line": 133,
+    "procedure": "pl_leaf_gro",
+    "raw": "if (pcom(j)%plg(ipl)%lai > laimax) pcom(j)%plg(ipl)%lai = laimax"
+   },
+   {
+    "line": 149,
+    "procedure": "pl_leaf_gro",
+    "raw": "if (pcom(j)%plg(ipl)%lai > laimax) pcom(j)%plg(ipl)%lai = laimax"
    }
   ],
   "pcom%plg%laimxfr": [
@@ -81244,6 +83590,16 @@
     "line": 25,
     "procedure": "pl_root_gro",
     "raw": "pcom(j)%plg(ipl)%root_dep = 2.5 * pcom(j)%plcur(ipl)%phuacc_p * 1000. * pldb(idp)%rdmx"
+   },
+   {
+    "line": 27,
+    "procedure": "pl_root_gro",
+    "raw": "if (pcom(j)%plg(ipl)%root_dep > soil(j)%zmx) pcom(j)%plg(ipl)%root_dep = soil(j)%zmx"
+   },
+   {
+    "line": 28,
+    "procedure": "pl_root_gro",
+    "raw": "if (pcom(j)%plg(ipl)%root_dep < 25.4) pcom(j)%plg(ipl)%root_dep = 25.4"
    }
   ],
   "pcom%plg%root_frac": [
@@ -81373,6 +83729,16 @@
     "line": 137,
     "procedure": "pl_biomass_gro",
     "raw": "pcom(j)%plstr(ipl)%reg = Min(pcom(j)%plstr(ipl)%strsw, pcom(j)%plstr(ipl)%strst, pcom(j)%plstr(ipl)%strsn, pcom(j)%plstr(ipl)%strsp, pcom(j)%plstr(ipl)%strsa, pcom(j)%plstr(ipl)%strss)"
+   },
+   {
+    "line": 141,
+    "procedure": "pl_biomass_gro",
+    "raw": "if (pcom(j)%plstr(ipl)%reg < 0.) pcom(j)%plstr(ipl)%reg = 0."
+   },
+   {
+    "line": 142,
+    "procedure": "pl_biomass_gro",
+    "raw": "if (pcom(j)%plstr(ipl)%reg > 1.) pcom(j)%plstr(ipl)%reg = 1."
    }
   ],
   "pcom%plstr%strsa": [
@@ -81523,6 +83889,11 @@
     "line": 77,
     "procedure": "pl_tstr",
     "raw": "pcom(j)%plstr(ipl)%strst = amin1 (1., pcom(j)%plstr(ipl)%strst)"
+   },
+   {
+    "line": 64,
+    "procedure": "pl_tstr",
+    "raw": "if(w%tmin <= wgn_pms(iwgen)%tmp_an - 15.) pcom(j)%plstr(ipl)%strst = 0."
    }
   ],
   "pcom%plstr%strsw": [
@@ -81766,6 +84137,11 @@
     "line": 278,
     "procedure": "cli_initwgn",
     "raw": "pcp_gen = xlv * wgn(iwgn)%pcpstd(mon) + wgn_pms(iwgn)%pcpmean(mon)"
+   },
+   {
+    "line": 279,
+    "procedure": "cli_initwgn",
+    "raw": "if (pcp_gen < 0.01) pcp_gen = 0.01"
    }
   ],
   "pcpgen": [
@@ -81788,6 +84164,11 @@
     "line": 63,
     "procedure": "cli_pgen",
     "raw": "pcpgen = pcpgen * wgn_pms(iwgn)%pcf(time%mo)"
+   },
+   {
+    "line": 64,
+    "procedure": "cli_pgen",
+    "raw": "if (pcpgen < .1) pcpgen = .1"
    }
   ],
   "pcu_cal%hru_ha": [
@@ -81917,6 +84298,11 @@
     "line": 326,
     "procedure": "hru_lte_control",
     "raw": "perc = amin1(hlt(isd)%sw, perc)"
+   },
+   {
+    "line": 325,
+    "procedure": "hru_lte_control",
+    "raw": "if (perc.lt.0.) perc = 0."
    }
   ],
   "perc_clyr": [
@@ -82222,6 +84608,11 @@
     "line": 430,
     "procedure": "mgt_sched",
     "raw": "pest_kg = mgt%op3 * chemapp_db(ipestop)%app_eff"
+   },
+   {
+    "line": 332,
+    "procedure": "aqu_1d_control",
+    "raw": "if (pest_kg >  cs_aqu(iaq)%pest(ipest)) pest_kg = cs_aqu(iaq)%pest(ipest)"
    }
   ],
   "pest_soil": [
@@ -82229,6 +84620,11 @@
     "line": 32,
     "procedure": "pest_washp",
     "raw": "pest_soil = pestdb(ipest_db)%washoff * cs_pl(j)%pl_on(ipl)%pest(k)"
+   },
+   {
+    "line": 33,
+    "procedure": "pest_washp",
+    "raw": "if (pest_soil > cs_pl(j)%pl_on(ipl)%pest(k)) pest_soil = cs_pl(j)%pl_on(ipl)%pest(k)"
    }
   ],
   "pest_up": [
@@ -82236,6 +84632,11 @@
     "line": 35,
     "procedure": "pest_pl_up",
     "raw": "pest_up = pestdb(ipest_db)%pl_uptake * pcom(j)%plcur(ipl)%uptake(ly) / soil(j)%phys(ly)%st * cs_soil(j)%ly(ly)%pest(k)"
+   },
+   {
+    "line": 37,
+    "procedure": "pest_pl_up",
+    "raw": "if (pest_up > cs_soil(j)%ly(ly)%pest(k)) pest_up = cs_soil(j)%ly(ly)%pest(k)"
    }
   ],
   "pestcp%daughter%num": [
@@ -82592,6 +84993,11 @@
     "line": 177,
     "procedure": "plant_init",
     "raw": "phu0 = 0.15 * phu0"
+   },
+   {
+    "line": 150,
+    "procedure": "plant_init",
+    "raw": "if (tave > 0.) phu0 = phu0 + tave"
    }
   ],
   "phubase": [
@@ -83378,6 +85784,11 @@
     "line": 136,
     "procedure": "plant_init",
     "raw": "pl_mass(j)%rsd(ipl)%c = pl_mass(j)%rsd(ipl)%c + 0.42 * pcomdb(icom)%pl(ipl)%rsdin"
+   },
+   {
+    "line": 127,
+    "procedure": "cbn_surfrsd_decomp",
+    "raw": "if (pl_mass(j)%rsd(ipl)%c < 1.e-10) pl_mass(j)%rsd(ipl)%c = 0.0"
    }
   ],
   "pl_mass%rsd%m": [
@@ -83385,6 +85796,11 @@
     "line": 135,
     "procedure": "plant_init",
     "raw": "pl_mass(j)%rsd(ipl)%m = pl_mass(j)%rsd(ipl)%m + pcomdb(icom)%pl(ipl)%rsdin"
+   },
+   {
+    "line": 126,
+    "procedure": "cbn_surfrsd_decomp",
+    "raw": "if (pl_mass(j)%rsd(ipl)%m < 1.e-10) pl_mass(j)%rsd(ipl)%m = 0.0"
    }
   ],
   "pl_mass%rsd%n": [
@@ -83402,6 +85818,11 @@
     "line": 137,
     "procedure": "plant_init",
     "raw": "pl_mass(j)%rsd(ipl)%n = pl_mass(j)%rsd(ipl)%n + 0.42 * pcomdb(icom)%pl(ipl)%rsdin / 10."
+   },
+   {
+    "line": 128,
+    "procedure": "cbn_surfrsd_decomp",
+    "raw": "if (pl_mass(j)%rsd(ipl)%n < 1.e-10) pl_mass(j)%rsd(ipl)%n = 0.0"
    }
   ],
   "pl_mass%rsd%p": [
@@ -83409,6 +85830,11 @@
     "line": 138,
     "procedure": "plant_init",
     "raw": "pl_mass(j)%rsd(ipl)%p = pl_mass(j)%rsd(ipl)%p + 0.42 * pcomdb(icom)%pl(ipl)%rsdin / 100."
+   },
+   {
+    "line": 129,
+    "procedure": "cbn_surfrsd_decomp",
+    "raw": "if (pl_mass(j)%rsd(ipl)%p < 1.e-10) pl_mass(j)%rsd(ipl)%p = 0.0"
    }
   ],
   "pl_mass%rsd_tot": [
@@ -84835,6 +87261,13 @@
     "raw": "plcp(ic)%vpd2 = (1. - pldb(ic)%gmaxfr) / (pldb(ic)%vpdfr - 1.)"
    }
   ],
+  "pldb%aeration": [
+   {
+    "line": 29,
+    "procedure": "plantparm_init",
+    "raw": "if (pldb(ic)%aeration <= 0.0) pldb(ic)%aeration = 0.2"
+   }
+  ],
   "pldb%bio_e": [
    {
     "line": 550,
@@ -84842,11 +87275,49 @@
     "raw": "pldb(ielem)%bio_e = chg_par(pldb(ielem)%bio_e, chg_typ, chg_val, absmin, absmax)"
    }
   ],
+  "pldb%blai": [
+   {
+    "line": 25,
+    "procedure": "plantparm_init",
+    "raw": "if (pldb(ic)%blai <= 0.0) pldb(ic)%blai = 0.0"
+   },
+   {
+    "line": 26,
+    "procedure": "plantparm_init",
+    "raw": "if (pldb(ic)%blai >= 10.0) pldb(ic)%blai = 10.0"
+   }
+  ],
+  "pldb%bm_dieoff": [
+   {
+    "line": 18,
+    "procedure": "plantparm_init",
+    "raw": "if (pldb(ic)%bm_dieoff <= 1.e-6) pldb(ic)%bm_dieoff = 1.00"
+   }
+  ],
+  "pldb%co2hi": [
+   {
+    "line": 57,
+    "procedure": "plantparm_init",
+    "raw": "if (pldb(ic)%co2hi == 330.) pldb(ic)%co2hi = 660."
+   }
+  ],
+  "pldb%ext_coef": [
+   {
+    "line": 21,
+    "procedure": "plantparm_init",
+    "raw": "if (pldb(ic)%ext_coef < 1.e-6) pldb(ic)%ext_coef = 0.65"
+   }
+  ],
   "pldb%hvsti": [
    {
     "line": 552,
     "procedure": "cal_parm_select",
     "raw": "pldb(ielem)%hvsti = chg_par(pldb(ielem)%hvsti, chg_typ, chg_val, absmin, absmax)"
+   },
+   {
+    "line": 38,
+    "procedure": "plantparm_init",
+    "raw": "if (pldb(ic)%hvsti > 0.7) pldb(ic)%hvsti = 0.02"
    }
   ],
   "pldb%mat_yrs": [
@@ -84854,6 +87325,34 @@
     "line": 60,
     "procedure": "plant_parm_read",
     "raw": "pldb(ic)%mat_yrs = Max (1, pldb(ic)%mat_yrs)"
+   }
+  ],
+  "pldb%pltnfr2": [
+   {
+    "line": 68,
+    "procedure": "plantparm_init",
+    "raw": "if (pldb(ic)%pltnfr1 - pldb(ic)%pltnfr2 < .0001) pldb(ic)%pltnfr2 = pldb(ic)%pltnfr1 - .0001"
+   }
+  ],
+  "pldb%pltnfr3": [
+   {
+    "line": 70,
+    "procedure": "plantparm_init",
+    "raw": "if (pldb(ic)%pltnfr2 - pldb(ic)%pltnfr3 < .0001) pldb(ic)%pltnfr3 = .75 * pldb(ic)%pltnfr3"
+   }
+  ],
+  "pldb%pltpfr2": [
+   {
+    "line": 80,
+    "procedure": "plantparm_init",
+    "raw": "if (pldb(ic)%pltpfr1 - pldb(ic)%pltpfr2 < .0001) pldb(ic)%pltpfr2 = pldb(ic)%pltpfr1 - .0001"
+   }
+  ],
+  "pldb%pltpfr3": [
+   {
+    "line": 82,
+    "procedure": "plantparm_init",
+    "raw": "if (pldb(ic)%pltpfr2 - pldb(ic)%pltpfr3 < .0001) pldb(ic)%pltpfr3 = .75 * pldb(ic)%pltpfr3"
    }
   ],
   "pldb%pop1": [
@@ -84898,11 +87397,44 @@
     "raw": "pldb(ic)%res_part_fracs%str_frac = 0.15"
    }
   ],
+  "pldb%rsd_covfac": [
+   {
+    "line": 31,
+    "procedure": "plantparm_init",
+    "raw": "if (pldb(ic)%rsd_covfac <= 0.0) pldb(ic)%rsd_covfac = 0.04"
+   }
+  ],
+  "pldb%rsd_pctcov": [
+   {
+    "line": 30,
+    "procedure": "plantparm_init",
+    "raw": "if (pldb(ic)%rsd_pctcov <= 0.0) pldb(ic)%rsd_pctcov = 0.4"
+   }
+  ],
+  "pldb%rsdco_pl": [
+   {
+    "line": 22,
+    "procedure": "plantparm_init",
+    "raw": "if (pldb(ic)%rsdco_pl < 1.e-6) pldb(ic)%rsdco_pl = bsn_prm%rsdco"
+   }
+  ],
+  "pldb%rsr1": [
+   {
+    "line": 27,
+    "procedure": "plantparm_init",
+    "raw": "if (pldb(ic)%rsr1 <= 0.0) pldb(ic)%rsr1 = 0.4"
+   }
+  ],
   "pldb%rsr2": [
    {
     "line": 35,
     "procedure": "plantparm_init",
     "raw": "pldb(ic)%rsr2 = 0.7"
+   },
+   {
+    "line": 28,
+    "procedure": "plantparm_init",
+    "raw": "if (pldb(ic)%rsr2 <= 0.0) pldb(ic)%rsr2 = 0.2"
    }
   ],
   "pldb%t_base": [
@@ -84924,6 +87456,16 @@
     "line": 93,
     "procedure": "cal_parm_select",
     "raw": "pldb(ielem)%usle_c = chg_par (pldb(ielem)%usle_c, chg_typ, chg_val, absmin, absmax)"
+   },
+   {
+    "line": 23,
+    "procedure": "plantparm_init",
+    "raw": "if (pldb(ic)%usle_c <= 0.0) pldb(ic)%usle_c = 0.001"
+   },
+   {
+    "line": 24,
+    "procedure": "plantparm_init",
+    "raw": "if (pldb(ic)%usle_c >= 1.0) pldb(ic)%usle_c = 1.0"
    }
   ],
   "plg%cht": [
@@ -85639,6 +88181,11 @@
     "line": 197,
     "procedure": "climate_control",
     "raw": "ppet_mce = ppet_mce + 1"
+   },
+   {
+    "line": 198,
+    "procedure": "climate_control",
+    "raw": "if (ppet_mce > ppet_ndays) ppet_mce = 1"
    }
   ],
   "ppet_ndays": [
@@ -85687,6 +88234,11 @@
     "line": 61,
     "procedure": "sim_initday",
     "raw": "pplnt = 0."
+   },
+   {
+    "line": 75,
+    "procedure": "pl_pup",
+    "raw": "if (pplnt(j) < 0.) pplnt(j) = 0."
    }
   ],
   "pr_w": [
@@ -85738,6 +88290,11 @@
     "line": 80,
     "procedure": "sq_snom",
     "raw": "precip_eff = precip_eff + snomlt"
+   },
+   {
+    "line": 84,
+    "procedure": "sq_snom",
+    "raw": "if (precip_eff < 0.) precip_eff = 0."
    }
   ],
   "precipeff": [
@@ -85983,6 +88540,16 @@
     "line": 91,
     "procedure": "soil_nutcarb_init",
     "raw": "psp = hru(ihru)%nut%psp"
+   },
+   {
+    "line": 66,
+    "procedure": "nut_pminrl2",
+    "raw": "if (psp < .1) psp = 0.1"
+   },
+   {
+    "line": 67,
+    "procedure": "nut_pminrl2",
+    "raw": "if (psp > 0.7) psp = 0.7"
    }
   ],
   "pst_decay": [
@@ -86459,6 +89026,11 @@
     "line": 107,
     "procedure": "varinit",
     "raw": "qday = 0."
+   },
+   {
+    "line": 82,
+    "procedure": "surface",
+    "raw": "if (qday < 0.) qday = 0."
    }
   ],
   "qdr": [
@@ -86476,6 +89048,11 @@
     "line": 62,
     "procedure": "sim_initday",
     "raw": "qdr = 0."
+   },
+   {
+    "line": 655,
+    "procedure": "hru_control",
+    "raw": "if (qdr(j) < 0.) qdr(j) = 0."
    }
   ],
   "qdt": [
@@ -86857,6 +89434,21 @@
     "line": 108,
     "procedure": "varinit",
     "raw": "qtile = 0."
+   },
+   {
+    "line": 129,
+    "procedure": "swr_percmain",
+    "raw": "if (qtile < 1.e-6) qtile = 0."
+   },
+   {
+    "line": 191,
+    "procedure": "swr_percmain",
+    "raw": "if(qtile < 0.) qtile = 0."
+   },
+   {
+    "line": 67,
+    "procedure": "swr_substor",
+    "raw": "if (qtile < 1.e-6) qtile = 0."
    }
   ],
   "r": [
@@ -86916,6 +89508,16 @@
     "line": 172,
     "procedure": "sq_greenampt",
     "raw": "r2 = Max(3.,r2)"
+   },
+   {
+    "line": 52,
+    "procedure": "sq_dailycn",
+    "raw": "if (soil(j)%phys(2)%tmp <= 0.) r2 = smx(j) * (1. - Exp(- bsn_prm%cn_froz * r2))"
+   },
+   {
+    "line": 171,
+    "procedure": "sq_greenampt",
+    "raw": "if (soil(j)%phys(2)%tmp <= 0.) r2 = smx(j) * (1. - Exp(- bsn_prm%cn_froz * r2))"
    }
   ],
   "r6": [
@@ -87166,6 +89768,11 @@
     "line": 30,
     "procedure": "cli_slrgen",
     "raw": "rav = wgn(iwgn)%solarav(time%mo) / (1. - 0.5 * wgn_pms(iwgn)%pr_wdays(time%mo))"
+   },
+   {
+    "line": 31,
+    "procedure": "cli_slrgen",
+    "raw": "if (wst(iwst)%weat%precip > 0.0) rav = 0.5 * rav"
    }
   ],
   "rbiom": [
@@ -88341,6 +90948,11 @@
     "line": 37,
     "procedure": "smp_buffer",
     "raw": "reduc = 2.1661 * filterw(j) - 5.1302"
+   },
+   {
+    "line": 38,
+    "procedure": "smp_buffer",
+    "raw": "if (reduc < 0.) reduc = 0."
    }
   ],
   "reduc_salt": [
@@ -88358,6 +90970,16 @@
     "line": 196,
     "procedure": "pl_waterup",
     "raw": "reduc_salt = (100 - (b_val*(soil_ECe-a_val))) / 100"
+   },
+   {
+    "line": 197,
+    "procedure": "pl_waterup",
+    "raw": "if(reduc_salt.gt.1) reduc_salt = 1."
+   },
+   {
+    "line": 198,
+    "procedure": "pl_waterup",
+    "raw": "if(reduc_salt.lt.0) reduc_salt = 0."
    }
   ],
   "reduc_salt_min": [
@@ -88551,6 +91173,46 @@
     "line": 220,
     "procedure": "smp_filter",
     "raw": "remove1 = 29.3 + 0.51 * surq_remove1"
+   },
+   {
+    "line": 178,
+    "procedure": "smp_filter",
+    "raw": "if (remove1 > 100.) remove1 = 100."
+   },
+   {
+    "line": 179,
+    "procedure": "smp_filter",
+    "raw": "if (remove1 < 0.) remove1 = 0."
+   },
+   {
+    "line": 192,
+    "procedure": "smp_filter",
+    "raw": "if (remove1 > 100.) remove1 = 100."
+   },
+   {
+    "line": 193,
+    "procedure": "smp_filter",
+    "raw": "if (remove1 < 0.) remove1 = 0."
+   },
+   {
+    "line": 206,
+    "procedure": "smp_filter",
+    "raw": "if (remove1 > 100.) remove1 = 100."
+   },
+   {
+    "line": 207,
+    "procedure": "smp_filter",
+    "raw": "if (remove1 < 0.) remove1 = 0."
+   },
+   {
+    "line": 221,
+    "procedure": "smp_filter",
+    "raw": "if (remove1 > 100.) remove1 = 100."
+   },
+   {
+    "line": 222,
+    "procedure": "smp_filter",
+    "raw": "if (remove1 < 0.) remove1 = 0."
    }
   ],
   "remove2": [
@@ -88573,6 +91235,46 @@
     "line": 209,
     "procedure": "smp_filter",
     "raw": "remove2 = 0.903 * sed_remove2"
+   },
+   {
+    "line": 182,
+    "procedure": "smp_filter",
+    "raw": "if (remove2 > 100.) remove2 = 100."
+   },
+   {
+    "line": 183,
+    "procedure": "smp_filter",
+    "raw": "if (remove2 < 0.) remove2 = 0."
+   },
+   {
+    "line": 196,
+    "procedure": "smp_filter",
+    "raw": "if (remove2 > 100.) remove2 = 100."
+   },
+   {
+    "line": 197,
+    "procedure": "smp_filter",
+    "raw": "if (remove2 < 0.) remove2 = 0."
+   },
+   {
+    "line": 210,
+    "procedure": "smp_filter",
+    "raw": "if (remove2 > 100.) remove2 = 100."
+   },
+   {
+    "line": 211,
+    "procedure": "smp_filter",
+    "raw": "if (remove2 < 0.) remove2 = 0."
+   },
+   {
+    "line": 225,
+    "procedure": "smp_filter",
+    "raw": "if (remove2 > 100.) remove2 = 100."
+   },
+   {
+    "line": 226,
+    "procedure": "smp_filter",
+    "raw": "if (remove2 < 0.) remove2 = 0."
    }
   ],
   "remove21": [
@@ -89151,6 +91853,46 @@
     "raw": "res_hyd(ielem)%k = chg_par(res_hyd(ielem)%k, chg_typ, chg_val, absmin, absmax)"
    }
   ],
+  "res_hyddb%esa": [
+   {
+    "line": 59,
+    "procedure": "res_read_hyd",
+    "raw": "if (res_hyddb(ires)%esa <= 0.0) res_hyddb(ires)%esa = 1.5 * res_hyddb(ires)%psa"
+   }
+  ],
+  "res_hyddb%evol": [
+   {
+    "line": 57,
+    "procedure": "res_read_hyd",
+    "raw": "if (res_hyddb(ires)%evol <= 0.0) res_hyddb(ires)%evol = 1.11 * res_hyddb(ires)%pvol"
+   }
+  ],
+  "res_hyddb%evrsv": [
+   {
+    "line": 60,
+    "procedure": "res_read_hyd",
+    "raw": "if (res_hyddb(ires)%evrsv <= 0.) res_hyddb(ires)%evrsv = 0.6"
+   }
+  ],
+  "res_hyddb%psa": [
+   {
+    "line": 58,
+    "procedure": "res_read_hyd",
+    "raw": "if (res_hyddb(ires)%psa <= 0.0) res_hyddb(ires)%psa = 0.08 * res_hyddb(ires)%pvol"
+   }
+  ],
+  "res_hyddb%pvol": [
+   {
+    "line": 53,
+    "procedure": "res_read_hyd",
+    "raw": "if(res_hyddb(ires)%pvol <= 0) res_hyddb(ires)%pvol = 0.9 * res_hyddb(ires)%evol"
+   },
+   {
+    "line": 55,
+    "procedure": "res_read_hyd",
+    "raw": "if (res_hyddb(ires)%pvol <= 0) res_hyddb(ires)%pvol = 60000.0"
+   }
+  ],
   "res_in_a": [
    {
     "line": 57,
@@ -89601,6 +92343,11 @@
     "line": 263,
     "procedure": "res_control",
     "raw": "res_ob(jres)%wallo_call = 1"
+   },
+   {
+    "line": 76,
+    "procedure": "command",
+    "raw": "if (allocated(res_ob)) res_ob(:)%wallo_call = 0"
    }
   ],
   "res_ob%weir_hgt": [
@@ -91899,6 +94646,16 @@
     "line": 60,
     "procedure": "cli_rhgen",
     "raw": "rhm = (rhmo - yy) / (1.0 - yy)"
+   },
+   {
+    "line": 61,
+    "procedure": "cli_rhgen",
+    "raw": "if (rhm < 0.05) rhm = 0.5 * rhmo"
+   },
+   {
+    "line": 62,
+    "procedure": "cli_rhgen",
+    "raw": "if (wst(iwst)%weat%precip > 0.0) rhm = rhm * 0.1 + 0.9"
    }
   ],
   "rhmo": [
@@ -91979,6 +94736,11 @@
     "line": 239,
     "procedure": "ch_watqual4",
     "raw": "rk3_k=0."
+   },
+   {
+    "line": 240,
+    "procedure": "ch_watqual4",
+    "raw": "if (rchdep > 0.001)  rk3_k = -Theta (ch_nut(jnut)%rk3, thrk3, wtmp) / rchdep"
    }
   ],
   "rk4_s": [
@@ -92279,6 +95041,16 @@
     "line": 149,
     "procedure": "nut_pminrl2",
     "raw": "rmp1 = rmp1 * wetness"
+   },
+   {
+    "line": 39,
+    "procedure": "nut_pminrl",
+    "raw": "if (rmp1 > 0.) rmp1 = rmp1 * 0.1"
+   },
+   {
+    "line": 40,
+    "procedure": "nut_pminrl",
+    "raw": "if (rmp1 < 0.) rmp1 = rmp1 * 0.6"
    }
   ],
   "rmx": [
@@ -92544,6 +95316,11 @@
     "line": 255,
     "procedure": "sep_biozone",
     "raw": "rnit = soil1(j)%mn(bz_lyr)%nh4 * (1. - Exp(-ntr_rt))"
+   },
+   {
+    "line": 76,
+    "procedure": "nut_nitvol",
+    "raw": "if (rnit < 0.) rnit = 0."
    }
   ],
   "rnm2": [
@@ -92626,6 +95403,11 @@
     "line": 150,
     "procedure": "nut_pminrl2",
     "raw": "roc  = roc  * wetness"
+   },
+   {
+    "line": 45,
+    "procedure": "nut_pminrl",
+    "raw": "if (roc < 0.) roc = roc * .1"
    }
   ],
   "rock": [
@@ -92853,6 +95635,11 @@
     "line": 252,
     "procedure": "ch_watqual4",
     "raw": "rs4_k = 0."
+   },
+   {
+    "line": 253,
+    "procedure": "ch_watqual4",
+    "raw": "if (rchdep > 0.001)  rs4_k = Theta (ch_nut(jnut)%rs4, thrs4, wtmp) / rchdep"
    }
   ],
   "rs5_k": [
@@ -92860,6 +95647,11 @@
     "line": 301,
     "procedure": "ch_watqual4",
     "raw": "rs5_k = 0."
+   },
+   {
+    "line": 302,
+    "procedure": "ch_watqual4",
+    "raw": "if (rchdep > 0.001) rs5_k = Theta (ch_nut(jnut)%rs5, thrs5, wtmp) / rchdep"
    }
   ],
   "rsd_covfact": [
@@ -93734,6 +96526,11 @@
     "line": 288,
     "procedure": "ch_rtday",
     "raw": "rtwtr = 0."
+   },
+   {
+    "line": 296,
+    "procedure": "ch_rtday",
+    "raw": "if (rtwtr < 0.) rtwtr = 0."
    }
   ],
   "ru%da_km2": [
@@ -96447,6 +99244,11 @@
     "line": 23,
     "procedure": "zero2",
     "raw": "sagyld = 0."
+   },
+   {
+    "line": 58,
+    "procedure": "swr_latsed",
+    "raw": "if (sagyld(j) < 0.) sagyld(j) = 0.0"
    }
   ],
   "salt_atmo": [
@@ -97423,6 +100225,26 @@
     "line": 363,
     "procedure": "salt_balance",
     "raw": "saltsum = saltsum + aquifer_mass * (cs_aqu(i)%salt_min(m)/100.)"
+   },
+   {
+    "line": 196,
+    "procedure": "salt_balance",
+    "raw": "if(saltsum < 1.e-6) saltsum = 0."
+   },
+   {
+    "line": 206,
+    "procedure": "salt_balance",
+    "raw": "if(saltsum < 1.e-6) saltsum = 0."
+   },
+   {
+    "line": 216,
+    "procedure": "salt_balance",
+    "raw": "if(saltsum < 1.e-6) saltsum = 0."
+   },
+   {
+    "line": 226,
+    "procedure": "salt_balance",
+    "raw": "if(saltsum < 1.e-6) saltsum = 0."
    }
   ],
   "sanyld": [
@@ -97495,6 +100317,11 @@
     "line": 20,
     "procedure": "zero2",
     "raw": "sanyld = 0."
+   },
+   {
+    "line": 55,
+    "procedure": "swr_latsed",
+    "raw": "if (sanyld(j) < 0.) sanyld(j) = 0.0"
    }
   ],
   "sat": [
@@ -97848,6 +100675,11 @@
     "line": 267,
     "procedure": "sd_channel_control3",
     "raw": "scoef = 24. / (ch_rcurv(jrch)%in2%ttime + ch_rcurv(jrch)%out1%ttime + 24.)"
+   },
+   {
+    "line": 138,
+    "procedure": "ch_rthr",
+    "raw": "if (scoef > 1.) scoef = 1."
    }
   ],
   "scparm": [
@@ -97941,6 +100773,11 @@
     "line": 97,
     "procedure": "sd_hydsed_init",
     "raw": "sd_ch(i)%bankfull_flo = sd_chd(idb)%bankfull_flo"
+   },
+   {
+    "line": 98,
+    "procedure": "sd_hydsed_init",
+    "raw": "if (sd_ch(i)%bankfull_flo <= 1.e-6) sd_ch(i)%bankfull_flo = 0."
    }
   ],
   "sd_ch%bed_exp": [
@@ -98037,6 +100874,11 @@
     "line": 81,
     "procedure": "sd_hydsed_init",
     "raw": "sd_ch(i)%chn = sd_chd(idb)%chn"
+   },
+   {
+    "line": 82,
+    "procedure": "sd_hydsed_init",
+    "raw": "if (sd_ch(i)%chn < .05) sd_ch(i)%chn = .05"
    }
   ],
   "sd_ch%chs": [
@@ -98049,6 +100891,11 @@
     "line": 78,
     "procedure": "sd_hydsed_init",
     "raw": "sd_ch(i)%chs = sd_chd(idb)%chs"
+   },
+   {
+    "line": 79,
+    "procedure": "sd_hydsed_init",
+    "raw": "if (sd_ch(i)%chs < 1.e-9) sd_ch(i)%chs = .000001"
    }
   ],
   "sd_ch%chss": [
@@ -98186,6 +101033,16 @@
     "line": 99,
     "procedure": "sd_hydsed_init",
     "raw": "sd_ch(i)%fps = sd_chd(idb)%fps"
+   },
+   {
+    "line": 100,
+    "procedure": "sd_hydsed_init",
+    "raw": "if (sd_ch(i)%fps > sd_ch(i)%chs) sd_ch(i)%fps = sd_ch(i)%chs"
+   },
+   {
+    "line": 101,
+    "procedure": "sd_hydsed_init",
+    "raw": "if (sd_ch(i)%fps <= 1.e-6) sd_ch(i)%fps = .00001"
    }
   ],
   "sd_ch%hc_co": [
@@ -98501,6 +101358,11 @@
     "line": 86,
     "procedure": "sd_hydsed_init",
     "raw": "sd_ch(i)%sinu = sd_chd(idb)%sinu"
+   },
+   {
+    "line": 87,
+    "procedure": "sd_hydsed_init",
+    "raw": "if (sd_ch(i)%sinu < 1.05) sd_ch(i)%sinu = 1.05"
    }
   ],
   "sd_ch%stor_dis_01bf": [
@@ -98811,6 +101673,26 @@
     "line": 167,
     "procedure": "smp_grass_wway",
     "raw": "sed_frac =  sedout / sedyld(j)"
+   },
+   {
+    "line": 168,
+    "procedure": "smp_grass_wway",
+    "raw": "if (sed_frac > 75.) sed_frac = 75."
+   },
+   {
+    "line": 169,
+    "procedure": "smp_grass_wway",
+    "raw": "if (sed_frac < 0.) sed_frac = 5."
+   },
+   {
+    "line": 172,
+    "procedure": "smp_grass_wway",
+    "raw": "if (sed_frac > 30.) sed_frac = 30."
+   },
+   {
+    "line": 173,
+    "procedure": "smp_grass_wway",
+    "raw": "if (sed_frac < 0.) sed_frac = 0."
    }
   ],
   "sed_hump": [
@@ -98886,6 +101768,16 @@
     "line": 132,
     "procedure": "smp_grass_wway",
     "raw": "sed_remove = 0"
+   },
+   {
+    "line": 129,
+    "procedure": "smp_grass_wway",
+    "raw": "if (sed_remove > 95.) sed_remove = 95."
+   },
+   {
+    "line": 130,
+    "procedure": "smp_grass_wway",
+    "raw": "if (sed_remove < 0.) sed_remove = 0."
    }
   ],
   "sed_remove1": [
@@ -98893,6 +101785,16 @@
     "line": 122,
     "procedure": "smp_filter",
     "raw": "sed_remove1 = 79.0 - 1.04 * vfs_sed1 + 0.213 * surq_remove1"
+   },
+   {
+    "line": 123,
+    "procedure": "smp_filter",
+    "raw": "if (sed_remove1 > 100.) sed_remove1 = 100."
+   },
+   {
+    "line": 124,
+    "procedure": "smp_filter",
+    "raw": "if (sed_remove1 < 0.) sed_remove1 = 0."
    }
   ],
   "sed_remove2": [
@@ -98900,6 +101802,16 @@
     "line": 126,
     "procedure": "smp_filter",
     "raw": "sed_remove2 = 79.0 - 1.04 * vfs_sed2 + 0.213 * surq_remove2"
+   },
+   {
+    "line": 127,
+    "procedure": "smp_filter",
+    "raw": "if (sed_remove2 > 100.) sed_remove2 = 100."
+   },
+   {
+    "line": 128,
+    "procedure": "smp_filter",
+    "raw": "if (sed_remove2 < 0.) sed_remove2 = 0."
    }
   ],
   "sed_rsd_manp": [
@@ -99185,6 +102097,11 @@
     "line": 262,
     "procedure": "wetland_control",
     "raw": "sedorgn(j) = ht2%orgn / hru(j)%area_ha + sedorgn(j) * bypass"
+   },
+   {
+    "line": 60,
+    "procedure": "swr_latsed",
+    "raw": "if (sedorgn(j) < 0.) sedorgn(j) = 0.0"
    }
   ],
   "sedorgp": [
@@ -99247,6 +102164,11 @@
     "line": 263,
     "procedure": "wetland_control",
     "raw": "sedorgp(j) = ht2%sedp / hru(j)%area_ha + sedorgp(j) * bypass"
+   },
+   {
+    "line": 61,
+    "procedure": "swr_latsed",
+    "raw": "if (sedorgp(j) < 0.) sedorgp(j) = 0.0"
    }
   ],
   "sedout": [
@@ -99271,6 +102193,11 @@
     "line": 176,
     "procedure": "ero_ovrsed",
     "raw": "sedov = 24000. * sedov * hru(j)%km"
+   },
+   {
+    "line": 180,
+    "procedure": "ero_ovrsed",
+    "raw": "if (hru(j)%luse%urb_lu > 0) sedov = sedov * (1.- urbdb(ulu)%fimp)"
    }
   ],
   "sedp": [
@@ -99422,6 +102349,16 @@
     "line": 155,
     "procedure": "ero_ovrsed",
     "raw": "sedspl = erod_k * ke_total * exp(-bsn_prm%eros_spl * hhqday(j,k) / 1000.) * hru(j)%km"
+   },
+   {
+    "line": 159,
+    "procedure": "ero_ovrsed",
+    "raw": "if(hru(j)%luse%urb_lu > 0) sedspl = sedspl * (1.- urbdb(ulu)%fimp)"
+   },
+   {
+    "line": 162,
+    "procedure": "ero_ovrsed",
+    "raw": "if(hhqday(j,k)>=3.* rain_d50.or.hhqday(j,k)<=1.e-3) sedspl = 0."
    }
   ],
   "sedst": [
@@ -99548,6 +102485,26 @@
     "line": 19,
     "procedure": "zero2",
     "raw": "sedyld = 0."
+   },
+   {
+    "line": 62,
+    "procedure": "ero_ysed",
+    "raw": "if (sedyld(j) < 0.) sedyld(j) = 0."
+   },
+   {
+    "line": 66,
+    "procedure": "ero_ysed",
+    "raw": "if (sedyld(j) < 1.e-6) sedyld(j) = 0.0"
+   },
+   {
+    "line": 166,
+    "procedure": "smp_grass_wway",
+    "raw": "if (sedyld(j) < .0001) sedyld(j) = .0001"
+   },
+   {
+    "line": 54,
+    "procedure": "swr_latsed",
+    "raw": "if (sedyld(j) < 0.) sedyld(j) = 0."
    }
   ],
   "seed_drop": [
@@ -99694,6 +102651,11 @@
     "line": 55,
     "procedure": "init",
     "raw": "self%file_name = ''"
+   },
+   {
+    "line": 58,
+    "procedure": "init",
+    "raw": "if (present(file_name)) self%file_name = file_name"
    }
   ],
   "self%found_header_row": [
@@ -99838,11 +102800,28 @@
     "raw": "self%min_cols = trim(adjustl(min_cols))"
    }
   ],
+  "self%ncols": [
+   {
+    "line": 591,
+    "procedure": "get_num_data_lines",
+    "raw": "if (ignore_last_col) self%ncols = self%ncols -1"
+   },
+   {
+    "line": 746,
+    "procedure": "get_header_columns",
+    "raw": "if (ignore_last_col) self%ncols = self%ncols -1"
+   }
+  ],
   "self%nfields": [
    {
     "line": 796,
     "procedure": "get_row_fields",
     "raw": "self%nfields = 0"
+   },
+   {
+    "line": 820,
+    "procedure": "get_row_fields",
+    "raw": "if (self%nfields > self%ncols) self%nfields = self%ncols"
    }
   ],
   "self%nrow": [
@@ -99864,6 +102843,13 @@
     "raw": "self%row_field(i) = trim(adjustl(self%row_field(i)))"
    }
   ],
+  "self%start_data_row_numbr": [
+   {
+    "line": 65,
+    "procedure": "init",
+    "raw": "if (present(start_data_row_numbr)) self%start_data_row_numbr = start_data_row_numbr"
+   }
+  ],
   "self%start_row_numbr": [
    {
     "line": 60,
@@ -99874,6 +102860,13 @@
     "line": 62,
     "procedure": "init",
     "raw": "self%start_row_numbr = 1"
+   }
+  ],
+  "self%unit": [
+   {
+    "line": 57,
+    "procedure": "init",
+    "raw": "if (present(unit)) self%unit = unit"
    }
   ],
   "seo3_conc": [
@@ -99997,6 +102990,11 @@
     "line": 51,
     "procedure": "zero1",
     "raw": "sep_tsincefail = 0"
+   },
+   {
+    "line": 136,
+    "procedure": "sep_biozone",
+    "raw": "if(sep_tsincefail(j)>0) sep_tsincefail(j) = sep_tsincefail(j) + 1"
    }
   ],
   "sepbtm": [
@@ -100164,6 +103162,16 @@
     "line": 235,
     "procedure": "et_act",
     "raw": "sev = soil(j)%phys(ly)%st"
+   },
+   {
+    "line": 226,
+    "procedure": "et_act",
+    "raw": "if (sev < 0.) sev = 0."
+   },
+   {
+    "line": 227,
+    "procedure": "et_act",
+    "raw": "if (sev > esleft) sev = esleft"
    }
   ],
   "sev_st": [
@@ -100351,6 +103359,11 @@
     "line": 21,
     "procedure": "zero2",
     "raw": "silyld = 0."
+   },
+   {
+    "line": 56,
+    "procedure": "swr_latsed",
+    "raw": "if (silyld(j) < 0.) silyld(j) = 0.0"
    }
   ],
   "sim_month": [
@@ -100895,6 +103908,16 @@
     "line": 115,
     "procedure": "varinit",
     "raw": "snomlt = 0."
+   },
+   {
+    "line": 77,
+    "procedure": "sq_snom",
+    "raw": "if (snomlt < 0.) snomlt = 0."
+   },
+   {
+    "line": 78,
+    "procedure": "sq_snom",
+    "raw": "if (snomlt > hru(j)%sno_mm) snomlt = hru(j)%sno_mm"
    }
   ],
   "snotmp": [
@@ -101440,6 +104463,11 @@
     "line": 83,
     "procedure": "varinit",
     "raw": "soil(j)%ly(ly)%flat = 0."
+   },
+   {
+    "line": 130,
+    "procedure": "swr_percmain",
+    "raw": "if (soil(j)%ly(j1)%flat < 1.e-6) soil(j)%ly(j1)%flat = 0."
    }
   ],
   "soil%ly%init_bmix": [
@@ -101510,6 +104538,11 @@
     "line": 82,
     "procedure": "varinit",
     "raw": "soil(j)%ly(ly)%prk = 0."
+   },
+   {
+    "line": 66,
+    "procedure": "swr_percmacro",
+    "raw": "if (ly /= 1) soil(j)%ly(ly-1)%prk = soil(j)%ly(ly-1)%prk + crk"
    }
   ],
   "soil%ly%psp_store": [
@@ -101594,6 +104627,11 @@
     "line": 45,
     "procedure": "sq_crackvol",
     "raw": "soil(j)%ly(l)%volcr = crlag * soil(j)%ly(l)%volcr + (1. - crlag) * volcrnew"
+   },
+   {
+    "line": 47,
+    "procedure": "sq_crackvol",
+    "raw": "if (soil(j)%ly(l)%volcr < 0.) soil(j)%ly(l)%volcr = 0."
    }
   ],
   "soil%ly%vwt": [
@@ -101639,6 +104677,16 @@
     "line": 284,
     "procedure": "cal_parm_select",
     "raw": "soil(ielem)%phys(ly)%awc = chg_par(soil(ielem)%phys(ly)%awc, chg_typ, chg_val, absmin, absmax)"
+   },
+   {
+    "line": 45,
+    "procedure": "soil_awc_init",
+    "raw": "if (soil(isol)%phys(ly)%awc <= 1.e-6) soil(isol)%phys(ly)%awc = .005"
+   },
+   {
+    "line": 46,
+    "procedure": "soil_awc_init",
+    "raw": "if (soil(isol)%phys(ly)%awc >= .8) soil(isol)%phys(ly)%awc = .8"
    }
   ],
   "soil%phys%bd": [
@@ -101753,6 +104801,16 @@
     "line": 92,
     "procedure": "swr_percmicro",
     "raw": "soil(j)%phys(ly1)%hk = Max(2., soil(j)%phys(ly1)%hk)"
+   },
+   {
+    "line": 293,
+    "procedure": "cal_parm_select",
+    "raw": "if (soil(ielem)%phys(ly)%hk < 1.) soil(ielem)%phys(ly)%hk = 1."
+   },
+   {
+    "line": 84,
+    "procedure": "soil_awc_init",
+    "raw": "if (soil(isol)%phys(ly)%hk < 1.) soil(isol)%phys(ly)%hk = 1."
    }
   ],
   "soil%phys%k": [
@@ -101779,6 +104837,11 @@
     "line": 231,
     "procedure": "mgt_newtillmix_cswat1",
     "raw": "soil(jj)%phys(l)%rock = 100. / sol_mass(l) * (frac_non_mixed * soil(jj)%phys(l)%rock * sol_mass(l) / 100. + frac_dep(l) * mix_rock)"
+   },
+   {
+    "line": 219,
+    "procedure": "mgt_newtillmix_cswat0",
+    "raw": "if (.not. bio_mix_event) soil(jj)%phys(l)%rock = 100. / sol_mass(l) * (frac_non_mixed * soil(jj)%phys(l)%rock * sol_mass(l) / 100. + frac_dep(l) * mix_rock)"
    }
   ],
   "soil%phys%sand": [
@@ -101960,6 +105023,11 @@
     "line": 64,
     "procedure": "swr_satexcess",
     "raw": "soil(j)%phys(ly1)%st = soil(j)%phys(ly1)%ul"
+   },
+   {
+    "line": 88,
+    "procedure": "rsd_decomp",
+    "raw": "if (soil(j)%phys(1)%st < 0.) soil(j)%phys(1)%st = .0000001"
    }
   ],
   "soil%phys%thick": [
@@ -102062,6 +105130,11 @@
     "line": 58,
     "procedure": "soil_awc_init",
     "raw": "soil(isol)%phys(ly)%wp = soil(isol)%phys(ly)%por * .25"
+   },
+   {
+    "line": 50,
+    "procedure": "soil_awc_init",
+    "raw": "if (soil(isol)%phys(ly)%wp <= 0.) soil(isol)%phys(ly)%wp = .005"
    }
   ],
   "soil%phys%wpmm": [
@@ -102225,6 +105298,11 @@
     "line": 170,
     "procedure": "swr_percmain",
     "raw": "soil(j)%wat_tbl = soil(j)%wat_tbl + wt_del"
+   },
+   {
+    "line": 171,
+    "procedure": "swr_percmain",
+    "raw": "if(soil(j)%wat_tbl > soil(j)%zmx)  soil(j)%wat_tbl = soil(j)%zmx"
    }
   ],
   "soil%zmx": [
@@ -103285,6 +106363,11 @@
     "line": 148,
     "procedure": "wetland_control",
     "raw": "soil1(j)%mn(1)%nh4 = soil1(j)%mn(1)%nh4 + wet(j)%nh3 * seep_rto / hru(j)%area_ha"
+   },
+   {
+    "line": 910,
+    "procedure": "cbn_zhang2",
+    "raw": "if (soil1(j)%mn(k)%nh4 < 0.0) soil1(j)%mn(k)%nh4 = 0.0"
    }
   ],
   "soil1%mn%no3": [
@@ -103487,6 +106570,16 @@
     "line": 147,
     "procedure": "wetland_control",
     "raw": "soil1(j)%mn(1)%no3 = soil1(j)%mn(1)%no3 + wet(j)%no3 * seep_rto / hru(j)%area_ha"
+   },
+   {
+    "line": 909,
+    "procedure": "cbn_zhang2",
+    "raw": "if (soil1(j)%mn(k)%no3 < 0.0) soil1(j)%mn(k)%no3 = 0.0"
+   },
+   {
+    "line": 74,
+    "procedure": "nut_nlch",
+    "raw": "if (soil1(j)%mn(jj)%no3 < 1.e-6) soil1(j)%mn(jj)%no3 = 0.0"
    }
   ],
   "soil1%mp": [
@@ -103551,6 +106644,21 @@
     "line": 149,
     "procedure": "wetland_control",
     "raw": "soil1(j)%mp(1)%act = soil1(j)%mp(1)%act + wet(j)%solp * seep_rto / hru(j)%area_ha"
+   },
+   {
+    "line": 52,
+    "procedure": "nut_pminrl",
+    "raw": "if (soil1(j)%mp(l)%act < 0.) soil1(j)%mp(l)%act = 0."
+   },
+   {
+    "line": 47,
+    "procedure": "nut_pminrl2",
+    "raw": "if (soil1(j)%mp(l)%act <= 1.e-6) soil1(j)%mp(l)%act = 1.e-6"
+   },
+   {
+    "line": 158,
+    "procedure": "nut_pminrl2",
+    "raw": "if (soil1(j)%mp(l)%act < 0.) soil1(j)%mp(l)%act = 0."
    }
   ],
   "soil1%mp%lab": [
@@ -103703,6 +106811,21 @@
     "line": 72,
     "procedure": "soil_nutcarb_init",
     "raw": "soil1(ihru)%mp(ly)%lab = soil1(ihru)%mp(ly)%lab * wt1"
+   },
+   {
+    "line": 55,
+    "procedure": "nut_pminrl",
+    "raw": "if (soil1(j)%mp(l)%lab < 0.) soil1(j)%mp(l)%lab = 0."
+   },
+   {
+    "line": 46,
+    "procedure": "nut_pminrl2",
+    "raw": "if (soil1(j)%mp(l)%lab <= 1.e-6) soil1(j)%mp(l)%lab = 1.e-6"
+   },
+   {
+    "line": 160,
+    "procedure": "nut_pminrl2",
+    "raw": "if (soil1(j)%mp(l)%lab < 0.) soil1(j)%mp(l)%lab = 0."
    }
   ],
   "soil1%mp%sta": [
@@ -103735,6 +106858,21 @@
     "line": 108,
     "procedure": "soil_nutcarb_init",
     "raw": "soil1(ihru)%mp(ly)%sta = 4. * soil1(ihru)%mp(ly)%act"
+   },
+   {
+    "line": 49,
+    "procedure": "nut_pminrl",
+    "raw": "if (soil1(j)%mp(l)%sta < 0.) soil1(j)%mp(l)%sta = 0."
+   },
+   {
+    "line": 48,
+    "procedure": "nut_pminrl2",
+    "raw": "if (soil1(j)%mp(l)%sta <= 1.e-6) soil1(j)%mp(l)%sta = 1.e-6"
+   },
+   {
+    "line": 156,
+    "procedure": "nut_pminrl2",
+    "raw": "if (soil1(j)%mp(l)%sta < 0.) soil1(j)%mp(l)%sta = 0."
    }
   ],
   "soil1%nonlig%c": [
@@ -103906,11 +107044,60 @@
     "raw": "soil1(j)%pl(ipl)%rsd(ly) = soil1(j)%pl(ipl)%rsd(ly) + rto * pcom(j)%plg(ipl)%rtfr(ly) * pl_mass(j)%root(ipl)"
    }
   ],
+  "soil1%pl%rsd%c": [
+   {
+    "line": 125,
+    "procedure": "cbn_rsd_decomp",
+    "raw": "if (soil1(j)%pl(ipl)%rsd(k)%c < 1.e-10) soil1(j)%pl(ipl)%rsd(k)%c = 0.0"
+   },
+   {
+    "line": 71,
+    "procedure": "cbn_rsd_transfer",
+    "raw": "if (soil1(j)%pl(ipl)%rsd(k)%c < 1.e-10) soil1(j)%pl(ipl)%rsd(k)%c = 0.0"
+   },
+   {
+    "line": 167,
+    "procedure": "nut_nminrl",
+    "raw": "if (soil1(j)%pl(ipl)%rsd(k)%c < 1.e-10) soil1(j)%pl(ipl)%rsd(k)%c = 0.0"
+   }
+  ],
+  "soil1%pl%rsd%m": [
+   {
+    "line": 124,
+    "procedure": "cbn_rsd_decomp",
+    "raw": "if (soil1(j)%pl(ipl)%rsd(k)%m < 1.e-10) soil1(j)%pl(ipl)%rsd(k)%m = 0.0"
+   },
+   {
+    "line": 70,
+    "procedure": "cbn_rsd_transfer",
+    "raw": "if (soil1(j)%pl(ipl)%rsd(k)%m < 1.e-10) soil1(j)%pl(ipl)%rsd(k)%m = 0.0"
+   },
+   {
+    "line": 166,
+    "procedure": "nut_nminrl",
+    "raw": "if (soil1(j)%pl(ipl)%rsd(k)%m < 1.e-10) soil1(j)%pl(ipl)%rsd(k)%m = 0.0"
+   }
+  ],
   "soil1%pl%rsd%n": [
    {
     "line": 96,
     "procedure": "pl_fert",
     "raw": "soil1(j)%pl(1)%rsd(l)%n = soil1(j)%pl(1)%rsd(l)%n + rtof * fr_ly * frt_kg * fertdb(ifrt)%forgn"
+   },
+   {
+    "line": 126,
+    "procedure": "cbn_rsd_decomp",
+    "raw": "if (soil1(j)%pl(ipl)%rsd(k)%n < 1.e-10) soil1(j)%pl(ipl)%rsd(k)%n = 0.0"
+   },
+   {
+    "line": 72,
+    "procedure": "cbn_rsd_transfer",
+    "raw": "if (soil1(j)%pl(ipl)%rsd(k)%n < 1.e-10) soil1(j)%pl(ipl)%rsd(k)%n = 0.0"
+   },
+   {
+    "line": 168,
+    "procedure": "nut_nminrl",
+    "raw": "if (soil1(j)%pl(ipl)%rsd(k)%n < 1.e-10) soil1(j)%pl(ipl)%rsd(k)%n = 0.0"
    }
   ],
   "soil1%pl%rsd%p": [
@@ -103918,6 +107105,21 @@
     "line": 98,
     "procedure": "pl_fert",
     "raw": "soil1(j)%pl(1)%rsd(l)%p = soil1(j)%pl(1)%rsd(l)%p + rtof * fr_ly * frt_kg * fertdb(ifrt)%forgp"
+   },
+   {
+    "line": 127,
+    "procedure": "cbn_rsd_decomp",
+    "raw": "if (soil1(j)%pl(ipl)%rsd(k)%p < 1.e-10) soil1(j)%pl(ipl)%rsd(k)%p = 0.0"
+   },
+   {
+    "line": 73,
+    "procedure": "cbn_rsd_transfer",
+    "raw": "if (soil1(j)%pl(ipl)%rsd(k)%p < 1.e-10) soil1(j)%pl(ipl)%rsd(k)%p = 0.0"
+   },
+   {
+    "line": 169,
+    "procedure": "nut_nminrl",
+    "raw": "if (soil1(j)%pl(ipl)%rsd(k)%p < 1.e-10) soil1(j)%pl(ipl)%rsd(k)%p = 0.0"
    }
   ],
   "soil1%root_tot": [
@@ -105476,6 +108678,11 @@
     "line": 270,
     "procedure": "soils_init",
     "raw": "sol(isol)%ly(i)%cal = sum_cal/n"
+   },
+   {
+    "line": 83,
+    "procedure": "soil_phys_init",
+    "raw": "if (sol(isol)%ly(j)%cal <= 1.e-6) sol(isol)%ly(j)%cal = 2.8"
    }
   ],
   "sol%ly%ec": [
@@ -105520,6 +108727,11 @@
     "line": 271,
     "procedure": "soils_init",
     "raw": "sol(isol)%ly(i)%ph = sum_ph/n"
+   },
+   {
+    "line": 84,
+    "procedure": "soil_phys_init",
+    "raw": "if (sol(isol)%ly(j)%ph<= 1.e-6) sol(isol)%ly(j)%ph = 6.5"
    }
   ],
   "sol%ly%usle_k": [
@@ -105578,6 +108790,16 @@
     "line": 260,
     "procedure": "soils_init",
     "raw": "sol(isol)%phys(i)%awc = sum_awc/n"
+   },
+   {
+    "line": 78,
+    "procedure": "soil_phys_init",
+    "raw": "if (sol(isol)%phys(j)%awc <= 1.e-6) sol(isol)%phys(j)%awc = .005"
+   },
+   {
+    "line": 79,
+    "procedure": "soil_phys_init",
+    "raw": "if (sol(isol)%phys(j)%awc >= .8) sol(isol)%phys(j)%awc = .8"
    }
   ],
   "sol%phys%bd": [
@@ -105605,6 +108827,16 @@
     "line": 99,
     "procedure": "soils_test_adjust",
     "raw": "sol(isol)%phys(i)%bd   = sum_bd   / soil_layer_thickness"
+   },
+   {
+    "line": 76,
+    "procedure": "soil_phys_init",
+    "raw": "if (sol(isol)%phys(j)%bd <= 1.e-6) sol(isol)%phys(j)%bd = 1.3"
+   },
+   {
+    "line": 77,
+    "procedure": "soil_phys_init",
+    "raw": "if (sol(isol)%phys(j)%bd > 2.) sol(isol)%phys(j)%bd = 2.0"
    }
   ],
   "sol%phys%cbn": [
@@ -105707,6 +108939,11 @@
     "line": 153,
     "procedure": "soil_phys_init",
     "raw": "sol(isol)%phys(j)%hk = (sol(isol)%phys(j)%ul - sol(isol)%phys(j)%fc) / sol(isol)%phys(j)%k"
+   },
+   {
+    "line": 155,
+    "procedure": "soil_phys_init",
+    "raw": "if (sol(isol)%phys(j)%hk < 1.) sol(isol)%phys(j)%hk = 1."
    }
   ],
   "sol%phys%k": [
@@ -105783,6 +109020,11 @@
     "line": 266,
     "procedure": "soils_init",
     "raw": "sol(isol)%phys(i)%rock = sum_rock/n"
+   },
+   {
+    "line": 80,
+    "procedure": "soil_phys_init",
+    "raw": "if (sol(isol)%phys(j)%rock > 98.0) sol(isol)%phys(j)%rock= 98.0"
    }
   ],
   "sol%phys%sand": [
@@ -105897,6 +109139,11 @@
     "line": 100,
     "procedure": "soil_phys_init",
     "raw": "sol(isol)%phys(j)%wp = sol(isol)%phys(j)%por * .25"
+   },
+   {
+    "line": 92,
+    "procedure": "soil_phys_init",
+    "raw": "if (sol(isol)%phys(j)%wp <= 0.) sol(isol)%phys(j)%wp = .005"
    }
   ],
   "sol%phys%wpmm": [
@@ -105906,11 +109153,28 @@
     "raw": "sol(isol)%phys(j)%wpmm = sol(isol)%phys(j)%wp * sol(isol)%phys(j)%thick"
    }
   ],
+  "sol%s%alb": [
+   {
+    "line": 51,
+    "procedure": "soil_phys_init",
+    "raw": "if (sol(isol)%s%alb < 0.1) sol(isol)%s%alb  = 0.1"
+   }
+  ],
   "sol%s%anion_excl": [
    {
     "line": 65,
     "procedure": "soils_init",
     "raw": "sol(isol)%s%anion_excl = soildb(isol)%s%anion_excl"
+   },
+   {
+    "line": 52,
+    "procedure": "soil_phys_init",
+    "raw": "if (sol(isol)%s%anion_excl<=1.e-6) sol(isol)%s%anion_excl = 0.5"
+   },
+   {
+    "line": 53,
+    "procedure": "soil_phys_init",
+    "raw": "if (sol(isol)%s%anion_excl >= 1.) sol(isol)%s%anion_excl = 0.99"
    }
   ],
   "sol%s%avbd": [
@@ -108414,6 +111678,11 @@
     "line": 44,
     "procedure": "soils_test_adjust",
     "raw": "sol_mm_db(1)%ly(i)%bd = soildb(isol)%ly(j)%bd"
+   },
+   {
+    "line": 70,
+    "procedure": "soils_test_adjust",
+    "raw": "if (sol_test(test)%bd /= -1.0 ) sol_mm_db(1)%ly(i)%bd = sol_test(test)%bd"
    }
   ],
   "sol_mm_db%ly%cal": [
@@ -108438,6 +111707,11 @@
     "line": 47,
     "procedure": "soils_test_adjust",
     "raw": "sol_mm_db(1)%ly(i)%cbn = soildb(isol)%ly(j)%cbn"
+   },
+   {
+    "line": 71,
+    "procedure": "soils_test_adjust",
+    "raw": "if (sol_test(test)%cbn /= -1.0 ) sol_mm_db(1)%ly(i)%cbn = sol_test(test)%cbn"
    }
   ],
   "sol_mm_db%ly%clay": [
@@ -108450,6 +111724,11 @@
     "line": 48,
     "procedure": "soils_test_adjust",
     "raw": "sol_mm_db(1)%ly(i)%clay = soildb(isol)%ly(j)%clay"
+   },
+   {
+    "line": 74,
+    "procedure": "soils_test_adjust",
+    "raw": "if (sol_test(test)%clay /= -1.0 ) sol_mm_db(1)%ly(i)%clay = sol_test(test)%clay"
    }
   ],
   "sol_mm_db%ly%ec": [
@@ -108510,6 +111789,11 @@
     "line": 50,
     "procedure": "soils_test_adjust",
     "raw": "sol_mm_db(1)%ly(i)%sand = soildb(isol)%ly(j)%sand"
+   },
+   {
+    "line": 72,
+    "procedure": "soils_test_adjust",
+    "raw": "if (sol_test(test)%sand /= -1.0 ) sol_mm_db(1)%ly(i)%sand = sol_test(test)%sand"
    }
   ],
   "sol_mm_db%ly%silt": [
@@ -108522,6 +111806,11 @@
     "line": 49,
     "procedure": "soils_test_adjust",
     "raw": "sol_mm_db(1)%ly(i)%silt = soildb(isol)%ly(j)%silt"
+   },
+   {
+    "line": 73,
+    "procedure": "soils_test_adjust",
+    "raw": "if (sol_test(test)%silt /= -1.0 ) sol_mm_db(1)%ly(i)%silt = sol_test(test)%silt"
    }
   ],
   "sol_mm_db%ly%usle_k": [
@@ -109342,6 +112631,20 @@
     "raw": "solpst = pest_soil_ini(ipest_db)%soil(ipest)"
    }
   ],
+  "solt_db%exp_co": [
+   {
+    "line": 49,
+    "procedure": "solt_db_read",
+    "raw": "if (solt_db(isolt)%exp_co > 0.005) solt_db(isolt)%exp_co = 0.001"
+   }
+  ],
+  "solt_db%fr_hum_act": [
+   {
+    "line": 128,
+    "procedure": "soil_nutcarb_init",
+    "raw": "if (solt_db(isolt)%fr_hum_act < 1.e-9) solt_db(isolt)%fr_hum_act = .02"
+   }
+  ],
   "solv": [
    {
     "line": 462,
@@ -109427,6 +112730,16 @@
     "line": 99,
     "procedure": "swr_subwq",
     "raw": "soxy = Exp(ww - xx + yy - zz)"
+   },
+   {
+    "line": 141,
+    "procedure": "ch_watqual4",
+    "raw": "if (soxy < 1.e-6) soxy = 0."
+   },
+   {
+    "line": 100,
+    "procedure": "swr_subwq",
+    "raw": "if (soxy < 0.) soxy = 0."
    }
   ],
   "sp_ob%aqu": [
@@ -109751,6 +113064,26 @@
     "line": 101,
     "procedure": "soil_nutcarb_init",
     "raw": "ssp = 25.044 * (actp + solp)** (-0.3833)"
+   },
+   {
+    "line": 131,
+    "procedure": "nut_pminrl2",
+    "raw": "if (ssp > 10.) ssp = 10."
+   },
+   {
+    "line": 132,
+    "procedure": "nut_pminrl2",
+    "raw": "if (ssp < 0.7) ssp = 0.7"
+   },
+   {
+    "line": 103,
+    "procedure": "soil_nutcarb_init",
+    "raw": "if (ssp > 7.) ssp = 7."
+   },
+   {
+    "line": 104,
+    "procedure": "soil_nutcarb_init",
+    "raw": "if (ssp < 1.) ssp = 1."
    }
   ],
   "ssq": [
@@ -109758,6 +113091,11 @@
     "line": 32,
     "procedure": "flow_hyd_ru_hru",
     "raw": "ssq = (latq + tileq)  / time%step"
+   },
+   {
+    "line": 43,
+    "procedure": "flow_hyd_ru_hru",
+    "raw": "if (iday > 1) ssq = 0."
    }
   ],
   "sstmaxd": [
@@ -109892,6 +113230,11 @@
     "line": 185,
     "procedure": "swr_drains",
     "raw": "stor = wet(j)%flo / (wet_ob(j)%area_ha * 1000.)"
+   },
+   {
+    "line": 183,
+    "procedure": "swr_drains",
+    "raw": "if(surfq(j) > 0.0) stor = stmaxd(j)"
    }
   ],
   "stor_change": [
@@ -110001,6 +113344,16 @@
     "line": 113,
     "procedure": "conditions",
     "raw": "strs_sum = strs_sum + pcom(ob_num)%plstr(ipl)%strsp"
+   },
+   {
+    "line": 99,
+    "procedure": "conditions",
+    "raw": "if (pl_sum > 0) strs_sum = strs_sum / pl_sum"
+   },
+   {
+    "line": 116,
+    "procedure": "conditions",
+    "raw": "if (pl_sum > 0) strs_sum = strs_sum / pl_sum"
    }
   ],
   "strsa_av": [
@@ -111818,6 +115171,16 @@
     "line": 133,
     "procedure": "smp_grass_wway",
     "raw": "surq_remove = 0"
+   },
+   {
+    "line": 125,
+    "procedure": "smp_grass_wway",
+    "raw": "if (surq_remove > 95.) surq_remove = 95."
+   },
+   {
+    "line": 126,
+    "procedure": "smp_grass_wway",
+    "raw": "if (surq_remove < 0.) surq_remove = 0."
    }
   ],
   "surq_remove1": [
@@ -111825,6 +115188,16 @@
     "line": 110,
     "procedure": "smp_filter",
     "raw": "surq_remove1 = 75.8-10.8 * Log(vfs_depth1) + 25.9 * Log(soil(j)%phys(1)%k)"
+   },
+   {
+    "line": 111,
+    "procedure": "smp_filter",
+    "raw": "if (surq_remove1 > 100.) surq_remove1 = 100."
+   },
+   {
+    "line": 112,
+    "procedure": "smp_filter",
+    "raw": "if (surq_remove1 < 0.) surq_remove1 = 0."
    }
   ],
   "surq_remove2": [
@@ -111832,6 +115205,16 @@
     "line": 114,
     "procedure": "smp_filter",
     "raw": "surq_remove2 = 75.8-10.8 * Log(vfs_depth2) + 25.9 * Log(soil(j)%phys(1)%k)"
+   },
+   {
+    "line": 115,
+    "procedure": "smp_filter",
+    "raw": "if (surq_remove2 > 100.) surq_remove2 = 100."
+   },
+   {
+    "line": 116,
+    "procedure": "smp_filter",
+    "raw": "if (surq_remove2 < 0.) surq_remove2 = 0."
    }
   ],
   "surqcs": [
@@ -112200,6 +115583,26 @@
     "line": 161,
     "procedure": "sq_greenampt",
     "raw": "sw_fac = wrt(1,j) - wrt(2,j) * swdt"
+   },
+   {
+    "line": 42,
+    "procedure": "sq_dailycn",
+    "raw": "if (sw_fac < -20.) sw_fac = -20."
+   },
+   {
+    "line": 43,
+    "procedure": "sq_dailycn",
+    "raw": "if (sw_fac > 20.) sw_fac = 20."
+   },
+   {
+    "line": 162,
+    "procedure": "sq_greenampt",
+    "raw": "if (sw_fac < -20.) sw_fac = -20."
+   },
+   {
+    "line": 163,
+    "procedure": "sq_greenampt",
+    "raw": "if (sw_fac > 20.) sw_fac = 20."
    }
   ],
   "sw_init": [
@@ -112848,6 +116251,11 @@
     "line": 73,
     "procedure": "unit_hyd",
     "raw": "tb = .5 + .6 * tc + bsn_prm%tb_adj"
+   },
+   {
+    "line": 74,
+    "procedure": "unit_hyd",
+    "raw": "if (tb > 48.) tb = 48."
    }
   ],
   "tbare": [
@@ -112967,6 +116375,16 @@
     "line": 94,
     "procedure": "ch_watqual4",
     "raw": "tday = amin1 (1., tday)"
+   },
+   {
+    "line": 89,
+    "procedure": "ch_rtpath",
+    "raw": "if (tday > 1.0) tday = 1.0"
+   },
+   {
+    "line": 90,
+    "procedure": "ch_rtpest",
+    "raw": "if (tday > 1.0) tday = 1.0"
    }
   ],
   "tdep": [
@@ -113234,6 +116652,11 @@
     "line": 64,
     "procedure": "swr_substor",
     "raw": "tileno3(j) = bss(4,j) * hru(j)%lumv%tile_ttime"
+   },
+   {
+    "line": 68,
+    "procedure": "swr_substor",
+    "raw": "if (tileno3(j) < 1.e-6) tileno3(j) = 0."
    }
   ],
   "tileno3_left": [
@@ -113439,6 +116862,11 @@
     "line": 130,
     "procedure": "time_control",
     "raw": "time%day_start = 1"
+   },
+   {
+    "line": 31,
+    "procedure": "time_read",
+    "raw": "if (time%day_start <= 0) time%day_start = 1"
    }
   ],
   "time%days_prt": [
@@ -113561,6 +116989,13 @@
     "line": 195,
     "procedure": "time_control",
     "raw": "time%prt_int_cur = time%prt_int_cur + 1"
+   }
+  ],
+  "time%step": [
+   {
+    "line": 30,
+    "procedure": "time_read",
+    "raw": "if (time%step <= 0) time%step = 1"
    }
   ],
   "time%yrc": [
@@ -113712,6 +117147,11 @@
     "line": 99,
     "procedure": "hru_lte_control",
     "raw": "tmax = wst(iwst)%weat%tmax"
+   },
+   {
+    "line": 170,
+    "procedure": "cli_initwgn",
+    "raw": "if (tav > tmax) tmax = tav"
    }
   ],
   "tmin": [
@@ -113724,6 +117164,11 @@
     "line": 100,
     "procedure": "hru_lte_control",
     "raw": "tmin = wst(iwst)%weat%tmin"
+   },
+   {
+    "line": 171,
+    "procedure": "cli_initwgn",
+    "raw": "if (tav < tmin) tmin = tav"
    }
   ],
   "tmng": [
@@ -113731,6 +117176,11 @@
     "line": 48,
     "procedure": "cli_tgen",
     "raw": "tmng = (wgn(iwgn)%tmpmn(time%mo)) + wgn(iwgn)%tmpstdmn(time%mo) *  wgncur(2,iwgn)"
+   },
+   {
+    "line": 49,
+    "procedure": "cli_tgen",
+    "raw": "if (tmng > tmxg) tmng = tmxg - .2 * Abs(tmxg)"
    }
   ],
   "tmp%days_gen": [
@@ -114237,6 +117687,11 @@
     "line": 187,
     "procedure": "res_pest",
     "raw": "tpest1 = tpest1 - sorpesto"
+   },
+   {
+    "line": 193,
+    "procedure": "res_pest",
+    "raw": "if (tpest1 < 1.e-10) tpest1 = 0.0"
    }
   ],
   "tpest2": [
@@ -114294,6 +117749,11 @@
     "line": 168,
     "procedure": "res_pest",
     "raw": "tpest2 = tpest2 - bury"
+   },
+   {
+    "line": 194,
+    "procedure": "res_pest",
+    "raw": "if (tpest2 < 1.e-10) tpest2 = 0.0"
    }
   ],
   "tramp_plant": [
@@ -114715,6 +118175,11 @@
     "line": 136,
     "procedure": "hru_urban",
     "raw": "turo = durf + tconc(j)"
+   },
+   {
+    "line": 137,
+    "procedure": "hru_urban",
+    "raw": "if (turo > 24.) turo = 24."
    }
   ],
   "tw_def": [
@@ -114838,6 +118303,11 @@
     "line": 43,
     "procedure": "cli_tgen",
     "raw": "txxm = wgn(iwgn)%tmpmx(time%mo) + tamp * wgn_pms(iwgn)%pr_wdays(time%mo)"
+   },
+   {
+    "line": 45,
+    "procedure": "cli_tgen",
+    "raw": "if (wst(iwst)%weat%precip > 0.0) txxm = txxm - tamp"
    }
   ],
   "u3": [
@@ -115230,6 +118700,11 @@
     "line": 125,
     "procedure": "varinit",
     "raw": "ubnrunoff = 0."
+   },
+   {
+    "line": 149,
+    "procedure": "sq_greenampt",
+    "raw": "if (ubnrunoff(k)<0) ubnrunoff(k) = 0."
    }
   ],
   "ubntss": [
@@ -115357,6 +118832,11 @@
     "line": 56,
     "procedure": "pl_nupd",
     "raw": "un2(ipl) = pcom(j)%plm(ipl)%n_fr * pl_mass(j)%tot(ipl)%m"
+   },
+   {
+    "line": 57,
+    "procedure": "pl_nupd",
+    "raw": "if (un2(ipl) < pl_mass(j)%tot(ipl)%n) un2(ipl) = pl_mass(j)%tot(ipl)%n"
    }
   ],
   "unif": [
@@ -115424,6 +118904,11 @@
     "line": 61,
     "procedure": "pl_pupd",
     "raw": "up2(ipl) = pcom(j)%plm(ipl)%p_fr * pl_mass(j)%ab_gr(ipl)%m"
+   },
+   {
+    "line": 62,
+    "procedure": "pl_pupd",
+    "raw": "if (up2(ipl) < pl_mass(j)%ab_gr(ipl)%p) up2(ipl) = pl_mass(j)%ab_gr(ipl)%p"
    }
   ],
   "upd_cond%cond_num": [
@@ -116003,6 +119488,11 @@
     "line": 119,
     "procedure": "varinit",
     "raw": "usle_ei = 0."
+   },
+   {
+    "line": 58,
+    "procedure": "ero_eiusle",
+    "raw": "if (usle_ei < 1.e-4) usle_ei = 0."
    }
   ],
   "usle_eifac": [
@@ -116042,6 +119532,11 @@
     "line": 30,
     "procedure": "nuts",
     "raw": "uu = 1."
+   },
+   {
+    "line": 34,
+    "procedure": "nuts",
+    "raw": "if (u2 <= 1.e-6) uu = 1."
    }
   ],
   "uzz": [
@@ -116345,6 +119840,16 @@
     "line": 111,
     "procedure": "nut_pminrl2",
     "raw": "varc = base * (exp (-0.29))"
+   },
+   {
+    "line": 113,
+    "procedure": "nut_pminrl2",
+    "raw": "if (varc > 1.0) varc  = 1.0"
+   },
+   {
+    "line": 114,
+    "procedure": "nut_pminrl2",
+    "raw": "if (varc < 0.1) varc  = 0.1"
    }
   ],
   "vbef_grid": [
@@ -116401,6 +119906,11 @@
     "line": 140,
     "procedure": "smp_grass_wway",
     "raw": "vc = qp_cms / rcharea"
+   },
+   {
+    "line": 141,
+    "procedure": "smp_grass_wway",
+    "raw": "if (vc > grwway_vel(j)%celerity_bf) vc = grwway_vel(j)%celerity_bf"
    }
   ],
   "vcs": [
@@ -116492,6 +120002,16 @@
     "line": 49,
     "procedure": "pest_lch",
     "raw": "vf = soil(j)%ly(ly)%prk + soil(j)%ly(ly)%flat"
+   },
+   {
+    "line": 50,
+    "procedure": "pest_lch",
+    "raw": "if (ly == 1) vf = vf + surfq(j)"
+   },
+   {
+    "line": 51,
+    "procedure": "pest_lch",
+    "raw": "if (ly == hru(j)%lumv%ldrain) vf = vf + qtile"
    }
   ],
   "vfs_depth1": [
@@ -116899,6 +120419,21 @@
     "line": 118,
     "procedure": "salt_lch",
     "raw": "vv = soil(j)%ly(jj)%prk + sro + soil(j)%ly(jj)%flat + 1.e-10"
+   },
+   {
+    "line": 97,
+    "procedure": "cs_lch",
+    "raw": "if (hru(j)%lumv%ldrain == jj) vv = vv + qtile"
+   },
+   {
+    "line": 83,
+    "procedure": "nut_nlch",
+    "raw": "if (hru(j)%lumv%ldrain == jj) vv = vv + qtile"
+   },
+   {
+    "line": 119,
+    "procedure": "salt_lch",
+    "raw": "if (hru(j)%lumv%ldrain == jj) vv = vv + qtile"
    }
   ],
   "w": [
@@ -116991,6 +120526,18 @@
     "line": 82,
     "procedure": "sq_snom",
     "raw": "w%ts(:) = w%ts(:) + snomlt / time%step"
+   },
+   {
+    "line": 60,
+    "procedure": "sq_snom",
+    "raw": "if (time%step > 1) w%ts = 0."
+   }
+  ],
+  "w%windsp": [
+   {
+    "line": 183,
+    "procedure": "et_pot",
+    "raw": "if (w%windsp < 0.01) w%windsp = 0.01"
    }
   ],
   "w1": [
@@ -117357,6 +120904,11 @@
     "line": 182,
     "procedure": "wallo_control",
     "raw": "wallo(iwallo)%trn_cur = wallo(iwallo)%trn_cur + 1"
+   },
+   {
+    "line": 183,
+    "procedure": "wallo_control",
+    "raw": "if (wallo(iwallo)%trn_cur > wallo(iwallo)%trn_obs) wallo(iwallo)%trn_cur = 0"
    }
   ],
   "wallo2%demand": [
@@ -117752,6 +121304,11 @@
     "line": 42,
     "procedure": "path_ls_process",
     "raw": "wash_off = path_db(ipath_db)%washoff * cs_pl(j)%pl_on(ipl)%path(ipath)"
+   },
+   {
+    "line": 43,
+    "procedure": "path_ls_process",
+    "raw": "if (wash_off > cs_pl(j)%pl_on(ipl)%path(ipath)) wash_off = cs_pl(j)%pl_on(ipl)%path(ipath)"
    }
   ],
   "wat": [
@@ -117759,6 +121316,11 @@
     "line": 161,
     "procedure": "swr_percmain",
     "raw": "wat = soil(j)%zmx - wt_shall"
+   },
+   {
+    "line": 162,
+    "procedure": "swr_percmain",
+    "raw": "if(wat > soil(j)%zmx) wat = soil(j)%zmx"
    }
   ],
   "water_depth": [
@@ -117862,6 +121424,11 @@
     "line": 100,
     "procedure": "salt_chem_hru",
     "raw": "waterC = sol_water / sol_thick"
+   },
+   {
+    "line": 119,
+    "procedure": "salt_chem_hru",
+    "raw": "if(waterC.eq.0.) waterC = 0.05"
    }
   ],
   "wb_cell": [
@@ -118744,6 +122311,27 @@
     "raw": "wet_hyd(iihru) = wet_hyddb(ihyd)"
    }
   ],
+  "wet_hyddb%esa": [
+   {
+    "line": 60,
+    "procedure": "wet_read_hyd",
+    "raw": "if (wet_hyddb(ires)%esa <= 0.0) wet_hyddb(ires)%esa = 1.5 * wet_hyd(ires)%psa"
+   }
+  ],
+  "wet_hyddb%evrsv": [
+   {
+    "line": 61,
+    "procedure": "wet_read_hyd",
+    "raw": "if (wet_hyddb(ires)%evrsv <= 0.) wet_hyddb(ires)%evrsv = 0.6"
+   }
+  ],
+  "wet_hyddb%psa": [
+   {
+    "line": 59,
+    "procedure": "wet_read_hyd",
+    "raw": "if (wet_hyddb(ires)%psa <= 0.0) wet_hyddb(ires)%psa = 0.08 * wet_hyd(ires)%pdep"
+   }
+  ],
   "wet_in_a": [
    {
     "line": 60,
@@ -119328,6 +122916,11 @@
     "line": 59,
     "procedure": "wetland_control",
     "raw": "wet_wat_d(j)%area_ha = hru(j)%area_ha"
+   },
+   {
+    "line": 97,
+    "procedure": "wetland_control",
+    "raw": "if (wet_dat_c(ires)%hyd .ne. 'paddy') wet_wat_d(j)%area_ha = hru(j)%area_ha * wet_fr"
    }
   ],
   "wet_wat_d%evap": [
@@ -120359,6 +123952,16 @@
     "line": 146,
     "procedure": "nut_pminrl2",
     "raw": "wetness = (soil(j)%phys(l)%st/soil(j)%phys(l)%fc)"
+   },
+   {
+    "line": 147,
+    "procedure": "nut_pminrl2",
+    "raw": "if (wetness >1.)  wetness = 1."
+   },
+   {
+    "line": 148,
+    "procedure": "nut_pminrl2",
+    "raw": "if (wetness <0.25)  wetness = 0.25"
    }
   ],
   "wetqcs": [
@@ -121006,6 +124609,23 @@
     "line": 187,
     "procedure": "cli_initwgn",
     "raw": "wgn(iwgn)%pcpd(mon) = mdays * wgn(iwgn)%pr_wd(mon) / (1. - wgn(iwgn)%pr_ww(mon) + wgn(iwgn)%pr_wd(mon))"
+   },
+   {
+    "line": 181,
+    "procedure": "cli_initwgn",
+    "raw": "if (wgn(iwgn)%pcpd(mon) < .1) wgn(iwgn)%pcpd(mon) = 0.1"
+   },
+   {
+    "line": 193,
+    "procedure": "cli_initwgn",
+    "raw": "if (wgn(iwgn)%pcpd(mon) <= 0.) wgn(iwgn)%pcpd(mon) = .001"
+   }
+  ],
+  "wgn%pcpskw": [
+   {
+    "line": 196,
+    "procedure": "cli_initwgn",
+    "raw": "if (wgn(iwgn)%pcpskw(mon) < 0.2) wgn(iwgn)%pcpskw(mon) = 0.2"
    }
   ],
   "wgn%pr_wd": [
@@ -121022,6 +124642,13 @@
     "raw": "wgn(iwgn)%pr_ww(mon) = .25 + wgn(iwgn)%pr_wd(mon)"
    }
   ],
+  "wgn%rain_yrs": [
+   {
+    "line": 289,
+    "procedure": "cli_initwgn",
+    "raw": "if (wgn(iwgn)%rain_yrs < 1.0) wgn(iwgn)%rain_yrs = 10."
+   }
+  ],
   "wgn_pms%amp_r": [
    {
     "line": 294,
@@ -121032,6 +124659,16 @@
     "line": 297,
     "procedure": "cli_initwgn",
     "raw": "wgn_pms(iwgn)%amp_r(mon) = 0.95"
+   },
+   {
+    "line": 299,
+    "procedure": "cli_initwgn",
+    "raw": "if (wgn_pms(iwgn)%amp_r(mon) < .1) wgn_pms(iwgn)%amp_r(mon) = .1"
+   },
+   {
+    "line": 300,
+    "procedure": "cli_initwgn",
+    "raw": "if (wgn_pms(iwgn)%amp_r(mon) > .95) wgn_pms(iwgn)%amp_r(mon) = .95"
    }
   ],
   "wgn_pms%daylmn": [
@@ -121179,6 +124816,13 @@
     "raw": "wgn_pms(iwgn)%pet_sum = wgn_pms(iwgn)%pet_sum + wst(iwst)%weat%pet - wgn_pms(iwgn)%pet_mce(ppet_mce)"
    }
   ],
+  "wgn_pms%phutot": [
+   {
+    "line": 176,
+    "procedure": "cli_initwgn",
+    "raw": "if (tav > 0.) wgn_pms(iwgn)%phutot = wgn_pms(iwgn)%phutot + tav * mdays"
+   }
+  ],
   "wgn_pms%ppet_an": [
    {
     "line": 248,
@@ -121259,6 +124903,16 @@
     "line": 69,
     "procedure": "cli_wgnread",
     "raw": "wgncur = 0."
+   },
+   {
+    "line": 97,
+    "procedure": "cli_weatgn",
+    "raw": "if (wgncur(n,iwgn) > 1.) wgncur(n,iwgn) = 1."
+   },
+   {
+    "line": 98,
+    "procedure": "cli_weatgn",
+    "raw": "if (wgncur(n,iwgn) < -1.) wgncur(n,iwgn) = -1."
    }
   ],
   "wgnold": [
@@ -121346,6 +125000,11 @@
     "line": 110,
     "procedure": "swr_drains",
     "raw": "wnan(j1) = soil(j)%phys(j1)%d - y1"
+   },
+   {
+    "line": 112,
+    "procedure": "swr_drains",
+    "raw": "if(wnan(j1) > x) wnan(j1) = x"
    }
   ],
   "wnd%days_gen": [
@@ -121517,6 +125176,11 @@
     "line": 232,
     "procedure": "climate_control",
     "raw": "wst(iwst)%tlag_mne = wst(iwst)%tlag_mne + 1"
+   },
+   {
+    "line": 233,
+    "procedure": "climate_control",
+    "raw": "if (wst(iwst)%tlag_mne > 6) wst(iwst)%tlag_mne = 1"
    }
   ],
   "wst%weat": [
@@ -121592,6 +125256,16 @@
     "line": 253,
     "procedure": "climate_control",
     "raw": "wst(iwst)%weat%phubase0 = 0."
+   },
+   {
+    "line": 250,
+    "procedure": "climate_control",
+    "raw": "if (wst(iwst)%weat%tave > 0.) wst(iwst)%weat%phubase0 = wst(iwst)%weat%phubase0 + wst(iwst)%weat%tave / wgn_pms(iwgn)%phutot"
+   },
+   {
+    "line": 255,
+    "procedure": "climate_control",
+    "raw": "if (time%end_yr == 1) wst(iwst)%weat%phubase0 = 0."
    }
   ],
   "wst%weat%ppet": [
@@ -121611,6 +125285,11 @@
     "line": 260,
     "procedure": "climate_control",
     "raw": "wst(iwst)%weat%precip = wst(iwst)%weat%precip * (1. + wst(iwst)%rfinc(time%mo) / 100.)"
+   },
+   {
+    "line": 261,
+    "procedure": "climate_control",
+    "raw": "if (wst(iwst)%weat%precip < 0.) wst(iwst)%weat%precip = 0."
    }
   ],
   "wst%weat%precip_half_hr": [
@@ -121741,6 +125420,11 @@
     "line": 271,
     "procedure": "climate_control",
     "raw": "wst(iwst)%weat%solrad = Max(0.,wst(iwst)%weat%solrad)"
+   },
+   {
+    "line": 34,
+    "procedure": "cli_slrgen",
+    "raw": "if (wst(iwst)%weat%solrad <= 0.) wst(iwst)%weat%solrad = .05 * wst(iwst)%weat%solradmx"
    }
   ],
   "wst%weat%solradmx": [
@@ -121816,6 +125500,11 @@
     "line": 264,
     "procedure": "climate_control",
     "raw": "wst(iwst)%weat%ts(ii) = wst(iwst)%weat%ts(ii) * (1. + wst(iwst)%rfinc(time%mo) / 100.)"
+   },
+   {
+    "line": 265,
+    "procedure": "climate_control",
+    "raw": "if (wst(iwst)%weat%ts(ii) < 0.) wst(iwst)%weat%ts(ii) = 0."
    }
   ],
   "wst%weat%ts_next": [
@@ -122022,6 +125711,21 @@
     "line": 70,
     "procedure": "swr_subwq",
     "raw": "wtmp = wtmp + 273.15"
+   },
+   {
+    "line": 78,
+    "procedure": "ch_rtpath",
+    "raw": "if (wtmp <= 0.) wtmp = 0.1"
+   },
+   {
+    "line": 112,
+    "procedure": "ch_watqual4",
+    "raw": "if (wtmp <= 0.) wtmp = 0.1"
+   },
+   {
+    "line": 69,
+    "procedure": "swr_subwq",
+    "raw": "if (wtmp <= 0.1) wtmp = 0.1"
    }
   ],
   "wtow_om_out": [
@@ -122072,6 +125776,11 @@
     "line": 29,
     "procedure": "wallo_treatment",
     "raw": "wtp_om_out(itrt) = wtp_om_out(itrt) + outflo_om"
+   },
+   {
+    "line": 224,
+    "procedure": "time_control",
+    "raw": "if (allocated(wtp_om_out)) wtp_om_out(:) = hz"
    }
   ],
   "wtp_om_stor": [
@@ -122168,6 +125877,11 @@
     "line": 23,
     "procedure": "wallo_use",
     "raw": "wuse_om_out(iuse) = outflo_om"
+   },
+   {
+    "line": 225,
+    "procedure": "time_control",
+    "raw": "if (allocated(wuse_om_out)) wuse_om_out(:) = hz"
    }
   ],
   "wuse_om_stor": [
@@ -122313,6 +126027,11 @@
     "line": 85,
     "procedure": "wetland_control",
     "raw": "x1 = wet_hyd(j)%bcoef ** 2 + 4. * wet_hyd(j)%ccoef * (1. - wet(j)%flo / (wet_ob(j)%pvol + 1.e-9))"
+   },
+   {
+    "line": 36,
+    "procedure": "aunif",
+    "raw": "if (x1 < 0) x1 = x1 + 2147483647"
    }
   ],
   "x10": [
@@ -122357,6 +126076,11 @@
     "line": 61,
     "procedure": "pl_rootfr",
     "raw": "x2 = cum_rd / pcom(j)%plg(ipl)%root_dep"
+   },
+   {
+    "line": 132,
+    "procedure": "cli_initwgn",
+    "raw": "if (x1 < 1.) x2 = Acos(x1)"
    }
   ],
   "x3": [
@@ -123050,6 +126774,81 @@
     "line": 96,
     "procedure": "swr_subwq",
     "raw": "xx = 6.642308E07 / (wtmp**2)"
+   },
+   {
+    "line": 89,
+    "procedure": "cbn_rsd_decomp",
+    "raw": "if (xx < 0.) xx = 0."
+   },
+   {
+    "line": 90,
+    "procedure": "cbn_rsd_decomp",
+    "raw": "if (xx > 1.e6) xx = 1.e6"
+   },
+   {
+    "line": 92,
+    "procedure": "cbn_surfrsd_decomp",
+    "raw": "if (xx < 0.) xx = 0."
+   },
+   {
+    "line": 93,
+    "procedure": "cbn_surfrsd_decomp",
+    "raw": "if (xx > 1.e6) xx = 1.e6"
+   },
+   {
+    "line": 115,
+    "procedure": "hru_lte_control",
+    "raw": "if (xx < -20.) xx = -20."
+   },
+   {
+    "line": 116,
+    "procedure": "hru_lte_control",
+    "raw": "if (xx > 20.) xx = 20."
+   },
+   {
+    "line": 181,
+    "procedure": "hru_lte_control",
+    "raw": "IF (xx.lt.0.0001) xx = 0.0001"
+   },
+   {
+    "line": 139,
+    "procedure": "hru_urban",
+    "raw": "if (xx > 24.) xx = 24."
+   },
+   {
+    "line": 141,
+    "procedure": "hydro_init",
+    "raw": "if (xx < 1.) xx = 1."
+   },
+   {
+    "line": 102,
+    "procedure": "nut_nminrl",
+    "raw": "if (xx < 0.) xx = 0."
+   },
+   {
+    "line": 103,
+    "procedure": "nut_nminrl",
+    "raw": "if (xx > 1.e6) xx = 1.e6"
+   },
+   {
+    "line": 88,
+    "procedure": "pest_lch",
+    "raw": "if (xx > cs_soil(j)%ly(ly)%pest(k)) xx = cs_soil(j)%ly(ly)%pest(k)"
+   },
+   {
+    "line": 99,
+    "procedure": "rsd_decomp",
+    "raw": "if (xx < 0.) xx = 0."
+   },
+   {
+    "line": 100,
+    "procedure": "rsd_decomp",
+    "raw": "if (xx > 1.e6) xx = 1.e6"
+   },
+   {
+    "line": 159,
+    "procedure": "swr_percmain",
+    "raw": "if (xx > 1.) xx = 1."
    }
   ],
   "xx1": [
@@ -123082,6 +126881,11 @@
     "line": 62,
     "procedure": "pl_rootfr",
     "raw": "xx1 = -b * x1"
+   },
+   {
+    "line": 63,
+    "procedure": "pl_rootfr",
+    "raw": "if (xx1 > 20.) xx1 = 20."
    }
   ],
   "xx2": [
@@ -123104,6 +126908,16 @@
     "line": 64,
     "procedure": "pl_rootfr",
     "raw": "xx2 = -b * x2"
+   },
+   {
+    "line": 75,
+    "procedure": "mgt_tillfactor",
+    "raw": "if (xx2 > 10.) xx2 = 10."
+   },
+   {
+    "line": 65,
+    "procedure": "pl_rootfr",
+    "raw": "if (xx2 > 20.) xx2 = 20."
    }
   ],
   "xxi": [
@@ -123156,6 +126970,11 @@
     "line": 99,
     "procedure": "swr_drains",
     "raw": "y1 = soil(j)%zmx - wt_shall"
+   },
+   {
+    "line": 100,
+    "procedure": "swr_drains",
+    "raw": "if (y1 > soil(j)%zmx) y1 = soil(j)%zmx"
    }
   ],
   "y_max": [
@@ -123517,6 +127336,21 @@
     "line": 51,
     "procedure": "wq_semianalyt",
     "raw": "yy = term1 + term2"
+   },
+   {
+    "line": 63,
+    "procedure": "pest_lch",
+    "raw": "if (yy >  cs_soil(j)%ly(ly)%pest(k)) yy = cs_soil(j)%ly(ly)%pest(k)"
+   },
+   {
+    "line": 71,
+    "procedure": "pest_lch",
+    "raw": "if (yy > cs_soil(j)%ly(ly)%pest(k)) yy = cs_soil(j)%ly(ly)%pest(k)"
+   },
+   {
+    "line": 82,
+    "procedure": "pest_lch",
+    "raw": "if (yy > cs_soil(j)%ly(ly)%pest(k)) yy = cs_soil(j)%ly(ly)%pest(k)"
    }
   ],
   "yz": [
@@ -123646,6 +127480,7 @@
    }
   ]
  },
+ "index_format": "8",
  "parser_commit": "110c2a24fd584b181e15cec8e3eeb9233c0945ad",
  "reads": {
   "a": [

@@ -52,6 +52,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field, replace
+from itertools import groupby
 from typing import Iterable
 
 #: Every kind of read, in the order the module docstring explains them.
@@ -163,19 +164,27 @@ def split_statements(code: str) -> list[str]:
     return [part.strip() for part in parts if part.strip()]
 
 
-def logical_statements(text: str) -> list[tuple[int, str]]:
-    """Every free-form statement as ``(first line, text)``.
+@dataclass(frozen=True)
+class LogicalStatement:
+    line: int
+    end_line: int
+    text: str
 
-    ``&`` continuations are joined with one space, comments removed, and a line
+
+def logical_statement_spans(text: str) -> list[LogicalStatement]:
+    """Every free-form statement with its first and last physical lines.
+
+    ``&`` continuations are joined, comments removed, and a line
     carrying several ``;``-separated statements yields each of them under that
     line. A blank or comment-only line inside a continued statement does not
     end it -- the same contract as the corpus scanner's logical lines, so a
     statement starts on the line the scanner reports for it.
     """
-    found: list[tuple[int, str]] = []
+    found: list[LogicalStatement] = []
     pieces: list[str] = []
     start = 0
     quote: str | None = None
+    token_continues = False
     for number, raw in enumerate(text.splitlines(), start=1):
         if pieces and (not raw.strip() or raw.lstrip().startswith("!")):
             continue
@@ -187,21 +196,35 @@ def logical_statements(text: str) -> list[tuple[int, str]]:
                 quote = None
                 continue
             start = number
-        elif piece.startswith("&"):
-            piece = piece[1:] if continuing_quote else piece[1:].lstrip()
+        else:
+            leading_marker = piece.startswith("&")
+            if leading_marker:
+                piece = piece[1:]
+            if continuing_quote is None:
+                if not (token_continues and leading_marker and piece == piece.lstrip()):
+                    pieces.append(" ")
+                piece = piece.lstrip()
         continued = piece.endswith("&")
         if continued:
+            token_continues = len(piece) > 1 and not piece[-2].isspace()
             piece = piece[:-1] if quote else piece[:-1].rstrip()
         pieces.append(piece)
         if continued:
             continue
-        joined = " ".join(item for item in pieces if item)
+        joined = "".join(pieces)
         pieces, quote = [], None
-        found.extend((start, statement) for statement in split_statements(joined))
+        found.extend(LogicalStatement(start, number, statement)
+                     for statement in split_statements(joined))
     if pieces:
-        joined = " ".join(item for item in pieces if item)
-        found.extend((start, statement) for statement in split_statements(joined))
+        joined = "".join(pieces)
+        found.extend(LogicalStatement(start, number, statement)
+                     for statement in split_statements(joined))
     return found
+
+
+def logical_statements(text: str) -> list[tuple[int, str]]:
+    """Every free-form statement as ``(first line, text)``."""
+    return [(item.line, item.text) for item in logical_statement_spans(text)]
 
 
 # --------------------------------------------------------------- expressions
@@ -437,6 +460,22 @@ def _assignment(text: str) -> tuple[str, str, str] | None:
     return None
 
 
+def _assignment_target(text: str) -> str | None:
+    assigned = _assignment(text)
+    return _designator(assigned[0], 0).path if assigned and assigned[2] else None
+
+
+def _logical_if_target(text: str) -> str | None:
+    """The target of an assignment used as a logical IF's action."""
+    match = _IF.match(text)
+    if not match or match.group(1):
+        return None
+    close = _closing(text, match.end() - 1)
+    if close is None or not text[match.end():close].strip():
+        return None
+    return _assignment_target(text[close + 1:].lstrip())
+
+
 def _io_reads(keyword: str, text: str, scope: Scope, out: Found) -> None:
     rest = text[len(keyword):].strip()
     keyword = keyword.lower()
@@ -620,10 +659,24 @@ class Span:
     scope: Scope
 
 
-def file_reads(
-    text: str, spans: Iterable[Span],
-) -> tuple[list[tuple[str, Read]], dict[str, str]]:
-    """Every read in one file, and the statement text at each site.
+@dataclass(frozen=True)
+class LogicalIfWrite:
+    target: str
+    procedure: str
+    line: int
+    raw: str
+
+
+@dataclass
+class FileFacts:
+    reads: list[tuple[str, Read]]
+    read_statements: dict[str, str]
+    logical_if_writes: list[LogicalIfWrite]
+    procedure_statements: dict[int, list[LogicalStatement]]
+
+
+def file_facts(text: str, spans: Iterable[Span]) -> FileFacts:
+    """Every read and logical IF write in one file, with their statement text.
 
     A statement belongs to the innermost procedure whose lines hold it; one
     outside every procedure -- a module's declarations -- reads nothing. The
@@ -635,7 +688,9 @@ def file_reads(
     ordered = sorted(spans, key=lambda span: (span.start, -span.end))
     owned: list[tuple[int, str, Span]] = []
     arrays: dict[int, set[str]] = {}
-    for line, statement in logical_statements(text):
+    facts = FileFacts([], {}, [], {})
+    for item in logical_statement_spans(text):
+        line, statement = item.line, item.text
         owner = None
         for span in ordered:
             if span.start <= line <= span.end and (
@@ -643,6 +698,7 @@ def file_reads(
                 owner = span
         if owner is None or line == owner.start:
             continue
+        facts.procedure_statements.setdefault(owner.start, []).append(item)
         owned.append((line, statement, owner))
         dimension = _DIMENSION.match(statement)
         if dimension:
@@ -652,15 +708,35 @@ def file_reads(
                 if (item := _NAME.match(part)))
     scopes = {id(span): replace(span.scope, scalars=span.scope.scalars - arrays[id(span)])
               for span in ordered if id(span) in arrays}
-    reads: list[tuple[str, Read]] = []
-    statements: dict[str, str] = {}
     for line, statement, owner in owned:
         found = statement_reads(statement, scopes.get(id(owner), owner.scope))
         if not found:
             continue
         site = f"{owner.procedure}:{line}"
-        statements[site] = (f"{statements[site]}; {statement}"
-                            if site in statements else statement)
+        previous = facts.read_statements.get(site)
+        facts.read_statements[site] = f"{previous}; {statement}" if previous else statement
         for path, kind, detail in found:
-            reads.append((path, Read(owner.procedure, line, kind, detail)))
-    return reads, statements
+            facts.reads.append((path, Read(owner.procedure, line, kind, detail)))
+    for line, group in groupby(owned, key=lambda item: item[0]):
+        # The line is the public site key. When a line assigns the same
+        # target more than once, keep its statements together in source order.
+        statements = [(raw, _LABEL.sub("", raw), owner) for _, raw, owner in group]
+        conditional = [_logical_if_target(text) for _, text, _ in statements]
+        targets = {path for path in conditional if path is not None}
+        if not targets:
+            continue
+        by_target: dict[str, list[str]] = {target: [] for target in targets}
+        for (raw, text, _), target in zip(statements, conditional):
+            path = target or _assignment_target(text)
+            if path is not None and path in by_target:
+                by_target[path].append(raw)
+        procedure = statements[0][2].procedure
+        for path, raw in sorted(by_target.items()):
+            facts.logical_if_writes.append(LogicalIfWrite(path, procedure, line, "; ".join(raw)))
+    return facts
+
+
+def file_reads(text: str, spans: Iterable[Span]) -> tuple[list[tuple[str, Read]], dict[str, str]]:
+    """Read facts and their statement text, in the original pair format."""
+    facts = file_facts(text, spans)
+    return facts.reads, facts.read_statements

@@ -2,7 +2,9 @@
 
 The one-page map. Read this before anything else in `docs/`.
 
-Last updated 2026-10-13 (the main program indexed from `main.f90.in`, call
+Last updated 2026-12-21 (one-line `if` assignments in `writers`, format 7;
+`context_at`, `trace_variable`, `batch` and optional summaries, format 8;
+bundled snapshot rebuilt). Previously updated 2026-10-13 (the main program indexed from `main.f90.in`, call
 sites kept, and where each value is read -- the `uses` tool; format 6, RHS
 format 2; bundled snapshot rebuilt). Previously updated 2026-09-29
 (input-file links derived from the comparisons SWAT+ makes, format 5; two
@@ -13,7 +15,7 @@ layout fixes; input-file layouts derived from the facts; parser pin bumped to
 
 ## What this is
 
-A **facts-only index of SWAT+ Fortran source**, delivered two ways: a 16-tool
+A **facts-only index of SWAT+ Fortran source**, delivered two ways: a 19-tool
 MCP server, and a generated file in the checkout. Both answer the same
 questions — which routine reads this file, what calls this, what assigns this
 variable, where its value is used, what loops are here, where do I set a
@@ -31,8 +33,8 @@ and more accurate on SWAT+, not to be an assistant.
 | Live reload | one running process picked up a replaced facts file on its next request |
 | Frozen source navigation | **12/12**, including `aquifer.aqu` → `aqu_read` |
 | Output reader vs. independent `awk` | exact match on real Ames data |
-| Tests | real-source gate **374 pass, 0 skipped**; **330/44** with neither source nor parser. Both measured 2026-10-13 after the reads change (format 6), on the pinned tree; the same run of the format-5 code gave 307 and 269/38. |
-| | Counts exclude `tests/test_ant_harness.py`; see the httpx note below. |
+| Tests | real-source gate **402 pass, 0 skipped**; **356/46** with neither source nor parser. Both measured 2026-12-21 at format 8, on the pinned tree, and include `tests/test_ant_harness.py`. The format-6 code gave 374 and 330/44 on 2026-10-13. |
+| | The format-6 counts exclude `tests/test_ant_harness.py`; see the httpx note below. |
 | Full-tree build | **5.8 s** on this runner, 734 procedures and 510 derived types (SWAT+ 62.0.0), unchanged by the parser swap |
 | Loop recovery vs the parser | **2,833 of 2,833 agree**, none invented; 19 remaining are gwflow_pond.f90, still unresolved by design |
 | Assignment targets vs the parser | **21,770 of 21,770 agree**, neither misses one the other finds |
@@ -504,7 +506,7 @@ Still unverified against the new scanner: the eight-question byte comparison
 ## What exists
 
 - `tamandua/index/` — parse, render, install pointers, snapshot, scope
-- `tamandua/mcp/server.py` — 16 read-only tools over the same objects
+- `tamandua/mcp/server.py` — 19 read-only tools over the same objects
 - `tamandua/mcp/client.py` — generic MCP stdio client
 - `tamandua/output/reader.py` — query a run's output, refuses files it cannot index safely
 - `tamandua/index/layouts.py` — input-file column layouts in read order, from the facts
