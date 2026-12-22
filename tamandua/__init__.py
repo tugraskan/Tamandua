@@ -9,4 +9,4 @@ row carries the file and line it came from. See docs/status.md for where the
 work stands and docs/pins.toml for what it is built against.
 """
 
-__version__ = "0.1.0.dev0"
+__version__ = "0.6.0"
