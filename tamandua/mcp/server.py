@@ -33,6 +33,7 @@ from dataclasses import asdict, is_dataclass
 from pathlib import Path
 from typing import Any, Callable
 
+from tamandua import __version__
 from tamandua.index import (
     IndexError_,
     SourceIndex,
@@ -761,7 +762,7 @@ def handle(index: SourceIndex, request: dict, compact: bool,
         result: dict = {
             "protocolVersion": PROTOCOL_VERSION,
             "capabilities": {"tools": {}},
-            "serverInfo": {"name": "swatplus-source", "version": "0.1.0"},
+            "serverInfo": {"name": "swatplus-source", "version": __version__},
             "instructions": instructions,
         }
     elif method == "tools/list":

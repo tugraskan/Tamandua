@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from tamandua import __version__
 from tamandua.mcp import server as _server_module
 
 from tamandua.mcp.server import (
@@ -90,6 +91,7 @@ def test_initialize_reports_the_protocol_version() -> None:
     reply = handle(None, {"jsonrpc": "2.0", "id": 1, "method": "initialize"}, False)
     assert reply["result"]["protocolVersion"]
     assert reply["result"]["serverInfo"]["name"] == "swatplus-source"
+    assert reply["result"]["serverInfo"]["version"] == __version__
     assert "file_io first" in reply["result"]["instructions"]
 
 
