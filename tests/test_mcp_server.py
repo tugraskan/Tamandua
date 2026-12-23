@@ -138,6 +138,11 @@ def test_scalar_results_echo_the_question() -> None:
     from tamandua.mcp.server import t_callers
 
     class _Index:
+        operators = None  # as in facts from before they were indexed
+
+        def procedure(self, name):
+            return None
+
         def callers_of(self, name):
             return ["command"]
 

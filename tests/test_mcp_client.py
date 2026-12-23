@@ -61,3 +61,10 @@ def test_context_manager_closes_process():
     with client:
         assert client._process is not None
     assert client._process is None
+
+
+def test_a_silent_server_times_out_and_is_stopped():
+    client = McpStdioClient([sys.executable, "-c", "import time; time.sleep(60)"], timeout=1)
+    with pytest.raises(McpError, match="no answer in 1 seconds"):
+        client.start()
+    assert client._process is None

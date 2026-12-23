@@ -58,9 +58,24 @@ from tamandua.index.scope import (
     loop_ranges,
     scope_at,
 )
+from tamandua.index.operators import (
+    OperatorFacts,
+    OperatorFunction,
+    OperatorInterface,
+    OperatorUse,
+)
+from tamandua.index.output_columns import (
+    OUTPUT_COLUMN_FORMAT,
+    list_output_columns,
+    output_column,
+    trace_output_column,
+)
 from tamandua.index.programs import program_as_subroutine
 from tamandua.index.reads import READ_KINDS, Read, Scope, statement_reads
 from tamandua.index.render import render_index
+from tamandua.index.claims import check_call, recheck_call
+from tamandua.index.compare import COMPARISON_FORMAT, compare_facts, compare_indexes
+from tamandua.index.follow import follow_call
 from tamandua.index.snapshot import (
     RHS_FORMAT,
     SNAPSHOT_FORMAT,
@@ -71,8 +86,10 @@ from tamandua.index.snapshot import (
     save_rhs,
     save_snapshot,
 )
+from tamandua.index.switches import switch_report
 
 __all__ = [
+    "COMPARISON_FORMAT",
     "INDEX_FORMAT_VERSION",
     "Comparison",
     "Copy",
@@ -88,6 +105,11 @@ __all__ = [
     "ModuleVariable",
     "Loop",
     "LoopScope",
+    "OperatorFacts",
+    "OperatorFunction",
+    "OperatorInterface",
+    "OperatorUse",
+    "OUTPUT_COLUMN_FORMAT",
     "Procedure",
     "Provenance",
     "READ_KINDS",
@@ -102,10 +124,16 @@ __all__ = [
     "VariableDeclaration",
     "WriterStatement",
     "build_source_index",
+    "check_call",
+    "compare_facts",
+    "compare_indexes",
     "condition_for",
     "declares_parameter",
+    "list_output_columns",
     "load_snapshot",
     "load_rhs",
+    "output_column",
+    "trace_output_column",
     "rhs_path_for",
     "rhs_matches_snapshot",
     "save_rhs",
@@ -113,7 +141,9 @@ __all__ = [
     "loop_ranges",
     "scope_at",
     "statement_reads",
+    "switch_report",
     "field_path",
+    "follow_call",
     "find_corpus",
     "index_is_current",
     "input_filenames",
@@ -125,6 +155,7 @@ __all__ = [
     "output_unit_filenames",
     "pointer_text",
     "program_as_subroutine",
+    "recheck_call",
     "render_index",
     "resolve_source",
     "source_fingerprint",

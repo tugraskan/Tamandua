@@ -2,7 +2,13 @@
 
 The one-page map. Read this before anything else in `docs/`.
 
-Last updated 2026-12-21 (one-line `if` assignments in `writers`, format 7;
+Last updated 2026-12-23 (`swatplus-verify`, four verification pilots, no format
+change). Previously updated 2026-12-22 (`output_column`, a printed column traced to its
+`WRITE` item, format 10; bundled snapshot rebuilt). Earlier the same day:
+`swatplus-compare`, what changed between two versions, no format change; operators on whole records resolved to
+the functions they call, `record_operators`, format 9; bundled snapshot
+rebuilt. Previously
+updated 2026-12-21 (one-line `if` assignments in `writers`, format 7;
 `context_at`, `trace_variable`, `batch` and optional summaries, format 8;
 bundled snapshot rebuilt). Previously updated 2026-10-13 (the main program indexed from `main.f90.in`, call
 sites kept, and where each value is read -- the `uses` tool; format 6, RHS
@@ -15,7 +21,7 @@ layout fixes; input-file layouts derived from the facts; parser pin bumped to
 
 ## What this is
 
-A **facts-only index of SWAT+ Fortran source**, delivered two ways: a 19-tool
+A **facts-only index of SWAT+ Fortran source**, delivered two ways: a 21-tool
 MCP server, and a generated file in the checkout. Both answer the same
 questions — which routine reads this file, what calls this, what assigns this
 variable, where its value is used, what loops are here, where do I set a
@@ -33,8 +39,10 @@ and more accurate on SWAT+, not to be an assistant.
 | Live reload | one running process picked up a replaced facts file on its next request |
 | Frozen source navigation | **12/12**, including `aquifer.aqu` → `aqu_read` |
 | Output reader vs. independent `awk` | exact match on real Ames data |
-| Tests | real-source gate **402 pass, 0 skipped**; **356/46** with neither source nor parser. Both measured 2026-12-21 at format 8, on the pinned tree, and include `tests/test_ant_harness.py`. The format-6 code gave 374 and 330/44 on 2026-10-13. |
+| Tests | real-source gate **859 pass, 0 skipped**, with `SWATPLUS_DATASELECTOR` naming a DataSelector `dist/mcp-server.js` as well (one test skips without it); **665/194** with none of them. Both measured 2026-12-23 at format 10, on the pinned tree, and include `tests/test_ant_harness.py`. The format-6 code gave 374 and 330/44 on 2026-10-13. |
 | | The format-6 counts exclude `tests/test_ant_harness.py`; see the httpx note below. |
+| Output rows laid out vs gfortran 12.2 | **288 of 288 agree** on 62.0.0, 335 of 335 on dev; 100 and 96 rows not compared |
+| Record operators vs gfortran 12.2 | **1,063 of 1,063 agree**, by file, statement and function |
 | Full-tree build | **5.8 s** on this runner, 734 procedures and 510 derived types (SWAT+ 62.0.0), unchanged by the parser swap |
 | Loop recovery vs the parser | **2,833 of 2,833 agree**, none invented; 19 remaining are gwflow_pond.f90, still unresolved by design |
 | Assignment targets vs the parser | **21,770 of 21,770 agree**, neither misses one the other finds |
@@ -42,6 +50,88 @@ and more accurate on SWAT+, not to be an assistant.
 `index_experiment.md` and `output_reader_experiment.md` carry the method and
 the caveats for these. Neither came across in the fork; both are in the
 archived repository (see "Where the findings are").
+
+## Checking a claim against pinned source (pilots, 2026-12-23)
+
+`swatplus-verify` answers four narrow questions and quotes lines only from a
+checkout whose fingerprint matches the facts. `call` checks "A calls B here":
+all 2,344 indexed calls on 62.0.0 are supported at their line. `recheck` finds a
+citation in another revision: on dev `5ed5c9b`, 1,196 are unchanged, 1,063 moved,
+10 changed, 17 missing and 58 uncertain. `switch` finds that `bsn_cc%pet` is
+tested for 3, which its option list does not mention. `follow` takes one
+parameter or pool across one call and pairs its updates with a budget's.
+
+It reads existing facts, so no format changed. No MCP tool or default changed.
+**Nothing was run**: configured values, executed branches and balances are left
+to DataSelector and Investigator, and a pool and budget pair is a candidate, not
+a finding.
+
+An independent review found three false answers that came from matching names by
+spelling. `names.py` now resolves imports, renames, hosts and declarations first,
+and says `uncertain` where they do not settle it. The counts above did not change.
+An independent recheck cleared all three findings on 23 December 2026.
+See [the verification pilots](verification_pilots_experiment.md) for the checks and limits.
+
+## Where a printed column comes from (format 10, 2026-12-22)
+
+`output_column` (`swatplus-columns`) answers which `WRITE` item fills a printed
+column: `denit` in `hru_nb_day.txt` is `hnb_d%denit`, written at
+`hru_output.f90:75` under the format at line 342. Labels and values are joined
+by position, from the header record's default text and each row's `FORMAT`;
+names only check the match. The unit the file prints is kept apart from the unit
+the source comment gives.
+
+On 62.0.0, 469 of 730 written files read as tables: 12,848 columns resolve, 219
+are ambiguous, 126 carry a label that names another item, and 1,788 stay
+unresolved with a reason. `orgn` in the aquifer files is printed over
+`aqu_d%cbn`. **None of those labels was confirmed with a run.** `--check`
+compares the top of an actual file and reports it as measured. It passes over a
+units row only when it is the expected one, and gives a first value only when the
+whole data row fits the format; otherwise it says why not.
+
+The base facts gain one optional `output` section (+1.6%): each write's format,
+unit numbers opened as two files, and type names declared twice. Every other
+section is unchanged, format 9 facts still load, and 0.6.0 code still reads the
+new file. Not tried with Intel ifx. Method, examples and limits:
+`output_columns_experiment.md`.
+
+## What changed between two versions (2026-12-22)
+
+`swatplus-compare` compares two facts files: input columns, defaults and links,
+then assignments, conditions and operator effects. From 62.0.0 to dev
+`5ed5c9b`, 23 input files changed and 33 only moved. 8,142 assignments have the
+same text on another line: 7,238 under the same conditions and loops, 586 under
+changed ones, 318 not determined. With a dataset it asks DataSelector's `check_inputs` twice and counts
+the rows each change touches. On Ames that finds `parameters.bsn`, which both
+versions accept while two of its values now fill other variables.
+
+It reads existing facts, so no format changed and nothing was rebuilt. Nothing
+was run: downstream uses are labelled `predicted, unverified`. No MCP tool
+exposes it, because the dataset check starts a program. Two supporting edits:
+`mcp/client.py` now enforces its timeout, reads UTF-8 and keeps a tool's
+structured result; `operator_effects.py` computes a prefix list once instead of
+per key, with identical output. Method, findings and limits:
+`version_comparison_experiment.md`.
+
+## Operators on whole records (format 9, 2026-12-22)
+
+`hrc_a(j) = hrc_a(j) / time%yrs_prt` calls `carbon_residue_gl_div`, and
+`callers` answered none. SWAT+ 62.0.0 has 89 such functions and 1,063 uses.
+`operators.py` resolves each by operand type, kind and rank over the interfaces
+visible at the statement, and leaves the rest unresolved with a reason. On the
+release all 1,063 resolve, and gfortran compiles the same calls.
+
+- `callers` and `callees` gain `operator_*` fields beside the ordinary calls;
+  `writers` and `trace_variable` name the function on the statement.
+- `record_operators`, the 20th tool, gives the function field by field.
+- `swatplus-operators` is the offline report. Across the release it finds 50
+  function and field cases: 22 to review, 15 explained, 13 undecided. **None is a
+  confirmed model error**; nothing was run.
+
+The base facts gain one optional `operators` section (+5.6%). Every other
+section is unchanged. Format 8 facts still load and say operators are not
+indexed, and 0.6.0 code still reads the new file. Method, findings and limits:
+`record_operators_experiment.md`.
 
 ## The main program, and where a value is read (format 6, 2026-10-13)
 
@@ -506,12 +596,23 @@ Still unverified against the new scanner: the eight-question byte comparison
 ## What exists
 
 - `tamandua/index/` — parse, render, install pointers, snapshot, scope
-- `tamandua/mcp/server.py` — 19 read-only tools over the same objects
+- `tamandua/mcp/server.py` — 21 read-only tools over the same objects
 - `tamandua/mcp/client.py` — generic MCP stdio client
 - `tamandua/output/reader.py` — query a run's output, refuses files it cannot index safely
 - `tamandua/index/layouts.py` — input-file column layouts in read order, from the facts
 - `tamandua/index/reads.py` — where each value is read, and how; `programs.py`
   — the main program in `main.f90.in`, indexed as a procedure
+- `tamandua/index/operators.py` — which function an operator on whole records
+  calls; `operator_effects.py` — what it does to each field;
+  `operator_report.py` — `swatplus-operators`, the offline report
+- `tamandua/index/output_columns.py` — which `WRITE` item fills a printed
+  column; `output_formats.py` — each write's format and where it puts values;
+  `output_columns_cli.py` — `swatplus-columns`
+- `tamandua/index/compare.py` — two versions' facts compared; `compare_cli.py`
+  — `swatplus-compare`; `dataset_check.py` — the paired DataSelector check
+- `tamandua/index/pinned.py` — source lines from a tree proven to match the
+  facts; `names.py` — what a name stands for in a routine; `claims.py`, `switches.py`, `follow.py` — the verification pilots;
+  `verify_cli.py` — `swatplus-verify`
 - `swatplus-build` — writes `swatplus-facts.json` plus the optional-by-presence
   `swatplus-rhs.json` sidecar of assignment statements, reads and the
   statements read from (both are release assets; use `--no-rhs` for base facts
@@ -540,6 +641,10 @@ parser nor a SWAT+ checkout present.
 | [`output_reader_experiment.md`](https://github.com/tugraskan/SWATPLUS-TACI/blob/8760e3d/docs/output_reader_experiment.md) (archived) | Reading a run's output, and the files that cannot be indexed safely |
 | `layouts_experiment.md` | Deriving input-file layouts from the facts, measured on Ames and across two SWAT+ trees |
 | `reads_experiment.md` | Indexing the main program, and where each value is read, with a recall audit on 62.0.0 and 62.0.1 |
+| `record_operators_experiment.md` | Which function whole-record arithmetic calls, checked against gfortran, and what those functions leave out |
+| `output_columns_experiment.md` | Which `WRITE` item fills a printed column, checked against gfortran and real files |
+| `version_comparison_experiment.md` | What changed between two versions, what only moved, and which dataset rows it touches |
+| `verification_pilots_experiment.md` | Whether one call, switch, parameter or pool is what someone says, at a pinned line |
 | `links_experiment.md` | Which column names a row of another file, from the comparisons SWAT+ makes, against the editor schema's foreign keys |
 | `ant_integration.md` | Testing local models, and whether to fold this into ANT |
 | [`launch_checklist.md`](https://github.com/tugraskan/SWATPLUS-TACI/blob/8760e3d/docs/launch_checklist.md) (archived) | Everything between "code is ready" and "someone else can install it" |

@@ -51,6 +51,11 @@ from tamandua.index.build import (
 )
 from tamandua.index.context import ContextEvidence, ContextNote, ContextRegion, ProcedureContext
 from tamandua.index.install import RHS_NAME
+from tamandua.index.output_formats import OutputFacts, OutputFormat
+from tamandua.index.operators import (
+    OperatorFacts, OperatorFunction, OperatorGap, OperatorInterface, OperatorUse,
+    RecordAllocation, RecordComponent, RecordType,
+)
 
 #: Bumped when the *snapshot file's* own layout changes. Distinct from
 #: ``INDEX_FORMAT_VERSION``, which describes the facts inside it: a snapshot can
@@ -67,7 +72,9 @@ SNAPSHOT_FORMAT = "6"
 #: *bundled* pair is current, not this allow-list. A format-1 bundle once loaded silently while
 #: answering every `breakpoint` query with zero loops; see
 #: ``tests/test_snapshot.py``. Index format 8 adds the optional ``contexts``
-#: section without changing existing snapshot fields.
+#: section without changing existing snapshot fields, and index format 9 the
+#: optional ``operators`` section in the same way, and index format 10 the
+#: optional ``output`` section.
 READABLE_SNAPSHOT_FORMATS = {"1", "2", "3", "4", "5", SNAPSHOT_FORMAT}
 #: Format 2 keeps the statement for every assignment, plain variables and
 #: arrays included, and adds ``reads`` -- where each variable's value is used,
@@ -92,6 +99,43 @@ def _io_from_json(raw: dict[str, Any]) -> IOUse:
         procedure=raw["procedure"], line=raw["line"],
         fields=tuple(raw.get("fields", ())),
     )
+
+
+def _present(item: Any) -> dict[str, Any]:
+    """A record's fields without those left empty, which loading fills back in."""
+    return {key: value for key, value in vars(item).items() if value not in (None, (), [])}
+
+
+def _operators_to_json(facts: OperatorFacts) -> dict[str, Any]:
+    return {
+        "interfaces": [_present(item) for item in facts.interfaces],
+        "functions": [{**_present(item), "arguments": [list(pair) for pair in item.arguments],
+                       "body": [f"{line}:{text}" for line, text in item.body]}
+                      for item in facts.functions.values()],
+        "types": [{**_present(item), "components": [
+            [part.name, part.line] + ([] if part.initial is None else [part.initial])
+            for part in item.components]} for item in facts.types.values()],
+        "uses": [_present(item) for item in facts.uses],
+        "allocations": [_present(item) for item in facts.allocations],
+        "gaps": [_present(item) for item in facts.gaps],
+    }
+
+
+def _operators_from_json(raw: dict[str, Any]) -> OperatorFacts:
+    facts = OperatorFacts(
+        interfaces=[OperatorInterface(**item) for item in raw["interfaces"]],
+        uses=[OperatorUse(**{"left": None, "left_type": None, "right_type": None, **item,
+                             "candidates": tuple(item.get("candidates", ()))}) for item in raw["uses"]],
+        allocations=[RecordAllocation(**item) for item in raw["allocations"]],
+        gaps=[OperatorGap(**item) for item in raw["gaps"]])
+    for item in raw["functions"]:
+        body = [(int(line), text) for line, _, text in (entry.partition(":") for entry in item["body"])]
+        facts.functions[item["name"].lower()] = OperatorFunction(**{
+            "module": None, **item, "body": body, "arguments": [(name, kind) for name, kind in item["arguments"]]})
+    for item in raw["types"]:
+        facts.types[f"{item['module']}%{item['name']}".lower()] = RecordType(**{
+            **item, "components": [RecordComponent(*part) for part in item["components"]]})
+    return facts
 
 
 def save_snapshot(index: SourceIndex, path: Path) -> Path:
@@ -205,6 +249,14 @@ def save_snapshot(index: SourceIndex, path: Path) -> Path:
             for warning in index.scanner_warnings
         ],
     }
+    if index.operators is not None:
+        payload["operators"] = _operators_to_json(index.operators)
+    if index.output is not None:
+        payload["output"] = {
+            "formats": {site: item.encode() for site, item in index.output.formats.items()},
+            "shared_units": index.output.shared_units,
+            "duplicate_types": index.output.duplicate_types,
+        }
     path.parent.mkdir(parents=True, exist_ok=True)
     # sort_keys so a rebuild of an unchanged tree produces an identical file and
     # a release diff shows only real changes; "\n" so it is identical whichever
@@ -423,6 +475,15 @@ def load_snapshot(path: Path) -> SourceIndex:
     index.call_paths = defaultdict(list, {
         k: [list(p) for p in v] for k, v in payload.get("call_paths", {}).items()
     })
+    # Absent before index format 9: left None, which every answer reports.
+    if "operators" in payload:
+        index.operators = _operators_from_json(payload["operators"])
+    # Absent before index format 10, and left None in the same way.
+    if "output" in payload:
+        raw = payload["output"]
+        index.output = OutputFacts(
+            formats={site: OutputFormat.decode(item) for site, item in raw["formats"].items()},
+            shared_units=dict(raw["shared_units"]), duplicate_types=dict(raw["duplicate_types"]))
     index.scanner_warnings = [
         ScannerWarning(**raw) for raw in payload.get("scanner_warnings", [])
     ]

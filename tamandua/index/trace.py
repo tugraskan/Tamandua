@@ -7,6 +7,7 @@ from typing import Any
 
 from tamandua.index.build import SourceIndex, field_path, path_prefixes
 from tamandua.index.layouts import _type_name
+from tamandua.index.operator_effects import describe_use, field_operations
 from tamandua.index.reads import _assignment, split_top_level
 
 TRACE_SECTIONS = (
@@ -92,6 +93,20 @@ def _site_context(index: SourceIndex, procedure: str, line: int) -> dict:
     return result
 
 
+def _operator_rows(index: SourceIndex, procedure: str, line: int, target: str, path: str) -> dict:
+    """The record operators behind one write, and what each does to the field."""
+    rows = []
+    for use in index.operators_by_site().get((procedure.lower(), line), ()):
+        if use.target and field_path(use.target) == target:
+            row: dict[str, Any] = {"operator": describe_use(index, use)}
+            if use.resolved and target != path:
+                effect = field_operations(index, use, path[len(target) + 1:].partition("%")[0])
+                if effect:
+                    row["field_effect"] = effect
+            rows.append(row)
+    return {"operators": rows} if rows else {}
+
+
 def _input_rows(index: SourceIndex, target: str) -> list[dict]:
     rows = []
     seen = set()
@@ -134,6 +149,7 @@ def trace_variable(index: SourceIndex, variable: str, *, section: str = "",
                 evidence["possible_record_writes" if possible else "writes"].append({
                     **_site(index, procedure, number), "match": match, "target": target,
                     "expression": statements.get((procedure.lower(), number), "unavailable"),
+                    **_operator_rows(index, procedure, number, target, path),
                 })
         evidence["inputs"].extend({**row, "match": match} for row in _input_rows(index, target))
         if not index.reads_indexed:
@@ -171,6 +187,8 @@ def trace_variable(index: SourceIndex, variable: str, *, section: str = "",
         notes.append("These older facts omit logical IF assignments.")
     if not index.reads_indexed:
         notes.append("Uses and outputs require an RHS sidecar with read facts. Assignment text may also be unavailable.")
+    if index.operators is None:
+        notes.append("These older facts do not say which functions whole-record operators call.")
     if not index.contexts:
         notes.append("Lexical control context is unavailable in these facts.")
 

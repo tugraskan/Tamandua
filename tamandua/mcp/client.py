@@ -25,6 +25,8 @@ class ToolResult:
 
     text: str
     is_error: bool = False
+    #: ``structuredContent``, for a tool that returns one.
+    structured: dict[str, Any] | None = None
 
 
 class McpStdioClient:
@@ -58,16 +60,21 @@ class McpStdioClient:
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
+            encoding="utf-8",
             bufsize=1,
         )
-        self._request(
-            "initialize",
-            {
-                "protocolVersion": "2024-11-05",
-                "capabilities": {},
-                "clientInfo": {"name": "swatplus-assistant", "version": "0.1"},
-            },
-        )
+        try:
+            self._request(
+                "initialize",
+                {
+                    "protocolVersion": "2024-11-05",
+                    "capabilities": {},
+                    "clientInfo": {"name": "swatplus-assistant", "version": "0.1"},
+                },
+            )
+        except BaseException:
+            self.close()  # `with` never reaches __exit__ when start() raises
+            raise
         self._notify("notifications/initialized", {})
 
     def close(self) -> None:
@@ -93,7 +100,8 @@ class McpStdioClient:
         text = "\n".join(
             item.get("text", "") for item in content if item.get("type") == "text"
         )
-        return ToolResult(text=text, is_error=bool(result.get("isError")))
+        return ToolResult(text=text, is_error=bool(result.get("isError")),
+                          structured=result.get("structuredContent"))
 
     # --- JSON-RPC plumbing ----------------------------------------------
 
@@ -103,9 +111,27 @@ class McpStdioClient:
         with self._lock:
             request_id = self._next_id
             self._next_id += 1
-            self._write({"jsonrpc": "2.0", "id": request_id, "method": method,
-                        "params": params})
-            message = self._read_matching(request_id)
+            # readline() has no timeout of its own. Killing a server that never
+            # answers ends the read, instead of hanging the caller with it.
+            expired = threading.Event()
+
+            def give_up(process: subprocess.Popen = self._process) -> None:
+                expired.set()
+                process.kill()
+
+            timer = threading.Timer(self._timeout, give_up)
+            timer.daemon = True
+            timer.start()
+            try:
+                self._write({"jsonrpc": "2.0", "id": request_id, "method": method,
+                            "params": params})
+                message = self._read_matching(request_id)
+            except (McpError, OSError) as exc:
+                if expired.is_set():
+                    raise McpError(f"{method} got no answer in {self._timeout:g} seconds") from exc
+                raise
+            finally:
+                timer.cancel()
         if "error" in message:
             error = message["error"]
             raise McpError(f"{method} failed: {error.get('message', error)}")

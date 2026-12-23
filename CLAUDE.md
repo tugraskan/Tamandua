@@ -13,7 +13,7 @@ written by a model.
 
 Two deliveries over one implementation:
 
-- `tamandua/mcp/server.py` -- 19 read-only tools
+- `tamandua/mcp/server.py` -- 21 read-only tools
 - `tamandua/index/` -- writes `SWATPLUS_INDEX.md` into a checkout,
   plus a pointer in each assistant's instruction file
 
@@ -31,6 +31,29 @@ links between files: which column names a row of another, from the `==`
 searches SWAT+ makes (`Comparison`, with `Copy` for values copied first). A
 link needs a search in the source; names that look alike are never enough.
 
+`tamandua/index/operators.py` resolves operators on whole records
+(`hrc_a / yrs`) to the function they call, by operand type and visible
+interface; anything unsettled stays unresolved with its reason.
+`operator_effects.py` says what that function does to each field, and
+`operator_report.py` (`swatplus-operators`) reports the cases worth reading.
+
+`tamandua/index/compare.py` (`swatplus-compare`) says what changed between two
+facts files. Line numbers are evidence there, never identity; a section it
+cannot compare is `null` with a reason, never empty. `dataset_check.py` asks
+DataSelector's `check_inputs` about one dataset under both layouts.
+
+`tamandua/index/output_columns.py` (`swatplus-columns`, tool `output_column`)
+traces a printed output column to the `WRITE` item under it, by position from
+the formats in `output_formats.py`. Names only check a match; a position the
+source does not settle stays unresolved.
+
+`swatplus-verify` (`tamandua/index/verify_cli.py`) holds four pilots over
+`pinned.py`, which quotes source only when its fingerprint matches the facts:
+`names.py` settles what a name stands for in a routine (imports, renames, hosts),
+because a spelling is not a target; `claims.py` checks "A calls B here" and rechecks the citation later,
+`switches.py` reports one switch, `follow.py` one parameter or pool across one
+call. Anything they cannot settle is `uncertain` or a listed gap.
+
 Building needs the parser in swatplus-reference-corpus; **serving does not**.
 `swatplus-build` writes `swatplus-facts.json`, which the server answers from
 with neither the parser nor a SWAT+ checkout present.
@@ -41,7 +64,7 @@ with neither the parser nor a SWAT+ checkout present.
 export SWATPLUS_SOURCE=/path/to/swatplus
 export SWATPLUS_REFERENCE_CORPUS=/path/to/swatplus-reference-corpus  # the parser
 pip install -e ".[dev]"
-python -m pytest -q          # 402 pass with source, parser + Ames; 356/46 without
+python -m pytest -q          # 859 pass with source, parser, Ames + SWATPLUS_DATASELECTOR; 665/194 without
 ```
 
 `swatplus-build` from inside a SWAT+ checkout writes the facts file and

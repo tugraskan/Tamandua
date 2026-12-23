@@ -38,12 +38,19 @@ from tamandua.index import (
     IndexError_,
     SourceIndex,
     build_source_index,
+    field_path,
     load_snapshot,
     looks_like_swatplus,
     source_fingerprint,
 )
+from tamandua.index.operator_effects import (
+    LIMITS, NOT_INDEXED, call_site, describe_use, effects_json, function_effects, operators_at,
+    procedure_operators,
+)
+from tamandua.index.output_columns import output_column
 from tamandua.index.trace import TRACE_DEFAULT_LIMIT, TRACE_MAX_LIMIT, TRACE_SECTIONS
 from tamandua.index.trace import trace_variable as t_trace_variable
+from tamandua.index.build import path_prefixes
 from tamandua.output.reader import OutputError, query as query_output
 
 PROTOCOL_VERSION = "2024-11-05"
@@ -59,7 +66,7 @@ BATCH_MAX_ARGUMENT_CHARS = 256
 BATCH_MAX_ITEM_BYTES = 8_000  # keeps eight rows plus their JSON envelope below 64 KiB
 BATCH_SOURCE_TOOLS = frozenset({
     "breakpoint", "call_path", "callees", "callers", "context_at", "describe_type",
-    "file_io", "find_procedure", "loops", "module_variable", "provenance", "scope_at",
+    "file_io", "find_procedure", "loops", "module_variable", "provenance", "record_operators", "scope_at",
     "search_fields", "unit_users", "uses", "writers",
 })
 
@@ -103,11 +110,65 @@ def t_callers(index: SourceIndex, procedure: str) -> Any:
     elif callers:
         # Facts older than format 6 name callers without their lines.
         answer["call_sites"] = "not recorded in these facts; rebuild to get them"
+    # A function bound to an operator is called by `a / b`, which no CALL or
+    # name shows. Kept apart from `callers`, which stays ordinary calls.
+    if index.operators is None:
+        proc = index.procedure(procedure)
+        if proc is not None and proc.kind not in ("subroutine", "program"):
+            answer["operator_calls"] = NOT_INDEXED
+        return answer
+    used = index.operators.uses_of(procedure)
+    if used:
+        answer["operator_callers"] = sorted({use.procedure for use in used})
+        answer["operator_call_sites"] = [call_site(index, use) for use in used]
+    elif index.operators.interfaces_of(procedure):
+        answer["operator_callers"] = "none"
+    possible = index.operators.possible_uses_of(procedure)
+    if possible:
+        answer["operator_unresolved"] = [f"{call_site(index, use)}: {use.reason}" for use in possible]
     return answer
 
 
 def t_callees(index: SourceIndex, procedure: str) -> Any:
-    return {"procedure": procedure, "callees": index.callees_of(procedure) or "none"}
+    answer: dict[str, Any] = {"procedure": procedure, "callees": index.callees_of(procedure) or "none"}
+    if index.operators is None:
+        answer["operator_calls"] = NOT_INDEXED
+        return answer
+    used = index.operators.uses_in(procedure)
+    called = sorted({use.function for use in used if use.function})
+    if called:
+        answer["operator_callees"] = called
+    unresolved = [f"line {use.line}: {describe_use(index, use)}" for use in used if not use.resolved]
+    if unresolved:
+        answer["operator_unresolved"] = unresolved
+    return answer
+
+
+def t_record_operators(index: SourceIndex, procedure: str) -> Any:
+    """What ``a / b`` on whole records runs, from either end.
+
+    For a function bound to an operator: what it does to every field, what it
+    leaves out, and each call. For any other procedure: the operators it applies.
+    """
+    proc = index.procedure(procedure)
+    if proc is None:
+        return {"procedure": procedure, "found": "no"}
+    if index.operators is None:
+        return {"procedure": proc.name, "operators": NOT_INDEXED}
+    effects = function_effects(index, proc.name)
+    answer: dict[str, Any] = {"procedure": proc.name}
+    if effects is not None:
+        answer.update(effects_json(index, effects))
+    rows = procedure_operators(index, proc.name)
+    if rows or effects is None:
+        answer["applies"] = rows or "none"
+    gaps = [f"{proc.path}:{item.line}: {item.reason}" for item in index.operators.gaps
+            if item.procedure.lower() == proc.name.lower()]
+    if gaps:
+        answer["not_examined"] = gaps
+    if effects is not None or any("findings" in row for row in rows):
+        answer["limits"] = list(LIMITS)
+    return answer
 
 
 def t_file_io(index: SourceIndex, file: str, summary: bool = False) -> Any:
@@ -148,11 +209,28 @@ def t_unit_users(index: SourceIndex, unit: str, op: str = "") -> Any:
 
 def t_writers(index: SourceIndex, variable: str) -> Any:
     details, omitted = index.writer_report(variable)
+    path = field_path(variable) or variable.strip().lower()
+    whole = []
+    for row in details:
+        if row.get("via") != "read":
+            procedure, _, line = row["at"].rpartition(":")
+            found = operators_at(index, procedure, int(line), row.get("target", path)) if line.isdigit() else []
+            if found:
+                row["operators"] = found
+    # `hrc_a = hrc_a / n` sets `hrc_a%emit_c` too, through a function.
+    for record in path_prefixes(path)[:-1]:
+        for site in index.writers_of(record):
+            procedure, _, line = site.rpartition(":")
+            found = operators_at(index, procedure, int(line), record) if line.isdigit() else []
+            if found:
+                whole.append({"at": site, "record": record, "operators": found})
     return {
         "variable": variable,
         "assignments": details or "none",
         **({"coverage_note": "These facts omit logical IF assignments. Rebuild with swatplus-build."}
            if not index.provenance.logical_if_writers_indexed else {}),
+        **({"record_operators": whole} if whole else {}),
+        **({"record_operators": NOT_INDEXED} if index.operators is None and "%" in path else {}),
         **({"reads_omitted": {"count": sum(omitted.values()), "by_file": dict(sorted(omitted.items()))}}
            if omitted else {}),
     }
@@ -439,6 +517,15 @@ def t_read_output(index: SourceIndex, file: str, column: str,
     return {"result": summary.render()}
 
 
+def t_output_column(index: SourceIndex, file: str, column: str = "", position: int | None = None,
+                    check: str = "") -> Any:
+    """What fills a printed column, from the source, and whether a real file agrees."""
+    path = Path(check) if check else None
+    if path is not None and not path.is_absolute():
+        path = Path(index.provenance.source_path).parent / path
+    return output_column(index, file, column, position, path)
+
+
 def _batch_item(index: SourceIndex, position: int, call: Any) -> dict:
     item: dict[str, Any] = {"index": position}
 
@@ -519,10 +606,24 @@ TOOLS: list[tuple[str, str, dict, Callable]] = [
                 "file:line (caller) -- the main program (main.f90.in) "
                 "included. Exhaustive over the whole tree, never sampled or "
                 "truncated -- one result means exactly one caller, not a "
-                "partial list.",
+                "partial list. A function bound to an operator also lists "
+                "`operator_callers` and `operator_call_sites`, the whole-record "
+                "`a + b` statements that run it, and `operator_unresolved` where "
+                "it is only possible.",
      _one("procedure", "Procedure name"), t_callers),
-    ("callees", "Routines this procedure calls. Exhaustive, not truncated.",
+    ("callees", "Routines this procedure calls. Exhaustive, not truncated. "
+                "`operator_callees` are functions its whole-record operators run.",
      _one("procedure", "Procedure name"), t_callees),
+    ("record_operators", "Arithmetic hidden in whole-record operators: `a = a / b` on "
+                         "derived types runs a function bound by `interface operator`. "
+                         "Give that function (carbon_residue_gl_div) for what it does to "
+                         "every field with source lines, fields it never assigns, "
+                         "assigns twice or combines another way, and every call. Give "
+                         "any other procedure for the operators it applies, resolved "
+                         "from declared operand types or marked unresolved with why. "
+                         "Findings are places to read (needs_review, explained, "
+                         "unknown), not confirmed model errors. JSON in all modes.",
+     _one("procedure", "Operator function or calling procedure"), t_record_operators),
     ("file_io", "Which routines open/read/write a file, with unit numbers and "
                 "lines. Resolves output files opened via open_output_file. "
                 "Returns every site by default. Set summary=true for operation "
@@ -548,7 +649,10 @@ TOOLS: list[tuple[str, str, dict, Callable]] = [
                 "All indexed assignments are listed. At most 20 READ sites are listed, and "
                 "`reads_omitted` counts the rest by file. Relevant "
                 "scanner warnings are returned separately when present. "
-                "For where a value is read rather than set, use `uses`.",
+                "`operators` on a row names the function a whole-record operator "
+                "runs, or why it is unresolved; plain arithmetic has none. For a "
+                "component, `record_operators` lists operators that set its whole "
+                "record. For where a value is read rather than set, use `uses`.",
      _one("variable", "Variable or derived-type root, e.g. sw_volume_begin"), t_writers),
     ("uses", "Where a variable's value is READ -- the reverse of writers (not "
              "module `use` imports). Give a component name (bmp_sed, matching "
@@ -624,6 +728,25 @@ TOOLS: list[tuple[str, str, dict, Callable]] = [
           "label_by": {"type": "string", "description": "Column naming where min/max occurred"},
       },
       "required": ["file", "column"]}, t_read_output),
+    ("output_column", "Which Fortran WRITE item fills a printed output column: denit in "
+                      "hru_nb_day.txt is hnb_d%denit, with the header, units row, WRITE, "
+                      "FORMAT and declaration lines. `printed_unit` is what the file says; "
+                      "`declared_unit` is the source comment. Status is resolved, ambiguous "
+                      "(repeated label, or writes that differ; pass position), "
+                      "label_conflict (the label names another item than the one printed), "
+                      "unresolved with the reason, or not_found. Omit column and position to list every "
+                      "column. `check` compares the top of an actual file and reports it "
+                      "under `measured`, apart from the static evidence; `first_value` is "
+                      "given only if the units row and whole data row fit the source, else "
+                      "`row` says why. For a column's values "
+                      "use read_output. JSON in all modes.",
+     {"type": "object", "properties": {
+         "file": {"type": "string", "description": "Output file name, e.g. hru_nb_day.txt"},
+         "column": {"type": "string", "description": "Label as printed, e.g. denit"},
+         "position": {"type": "integer", "minimum": 1,
+                      "description": "Header column counted from 1, to choose among repeated labels"},
+         "check": {"type": "string", "description": "Optional path of an actual output file to compare"},
+     }, "required": ["file"]}, t_output_column),
     ("breakpoint", "Where to stop to watch a variable, and on what condition: "
                    "the routines that assign it, the loops enclosing each "
                    "assignment, and their index variables. Relevant scanner "
@@ -662,7 +785,7 @@ TOOLS: list[tuple[str, str, dict, Callable]] = [
     ("batch", "Run up to eight independent indexed source lookups in request order. "
               "Each result has its own error or payload and any scanner advisories. "
               "Oversized items return an explicit error. The response is structured "
-              "JSON in all modes. Batch, read_output and trace_variable are unavailable "
+              "JSON in all modes. Batch, output_column, read_output and trace_variable are unavailable "
               "inside batch; call them directly.",
      {"type": "object", "properties": {"calls": {
          "type": "array", "minItems": 1, "maxItems": BATCH_MAX_CALLS,
@@ -790,7 +913,7 @@ def handle(index: SourceIndex, request: dict, compact: bool,
                 "error": {"code": INVALID_PARAMS, "message": detail},
             }
         file_summary = name == "file_io" and args.get("summary") is True
-        if not compact or name in {"batch", "trace_variable"}:
+        if not compact or name in {"batch", "output_column", "record_operators", "trace_variable"}:
             text = json.dumps(payload, separators=(",", ":"))
         elif file_summary:
             text = _render_file_io_summary(payload)

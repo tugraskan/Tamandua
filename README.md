@@ -86,7 +86,7 @@ Batch returns structured JSON in both output modes. It accepts indexed source
 tools such as `callers`, `find_procedure` and `file_io`. Each item is limited
 to 8,000 bytes in the batch JSON, including its advisories. An oversized item
 returns an error with a way to retry, and the remaining items still run.
-`read_output`, `trace_variable` and nested `batch` calls are unavailable in a
+`output_column`, `read_output`, `trace_variable` and nested `batch` calls are unavailable in a
 batch.
 
 **Input-file layouts.** What SWAT+ reads from each input file, column by
@@ -155,10 +155,83 @@ initializer text, READ sites, assignments, uses and output sites, with source
 locations and enclosing conditions when indexed. Possible whole-record writes
 and outputs have separate sections. Possible copy inputs report an earlier READ
 and one indexed copy in the same procedure. The trace does not establish
-runtime order or identify a field's output column from a whole-record WRITE.
+runtime order. For the output column a field is printed in, use `output_column`.
 Results include counts and omissions by section. Use `section` with its
 `next_offset` as `offset` for the next page, or change `limit` up to 20 rows
 per section. Full statement text and value uses depend on the RHS sidecar.
+
+**Arithmetic on whole records.** `hrc_a(j) = hrc_a(j) / time%yrs_prt` divides a
+whole record, and runs a function (`carbon_residue_gl_div`) that no `call`
+names. Facts built with index format 9 say which function each such operator
+runs. `callers` and `callees` list these apart from ordinary calls, `writers`
+and `trace_variable` show them on the statements they affect, and
+`record_operators` shows what the function does to each field. An operator that
+cannot be settled from the source is reported as unresolved, with the reason.
+Older facts still load and say that operators are not indexed.
+
+The same evidence as an offline report, for one module, function, record or
+calling procedure:
+
+```bash
+swatplus-operators --module carbon_module --out build/record-operators/carbon.md
+```
+
+It lists fields a function never assigns, assigns twice or combines with the
+wrong arithmetic, and separates those the caller handles itself from those to
+review. It is a reading list from static source, not a list of model errors.
+Method and limits: [`docs/record_operators_experiment.md`](docs/record_operators_experiment.md).
+
+**Where a printed column comes from.** `output_column` traces a label in an
+output file to the `WRITE` item under it:
+
+```bash
+swatplus-columns hru_nb_day.txt --column denit      # hnb_d%denit, hru_output.f90:75
+swatplus-columns hru_nb_day.txt --column denit --check run/hru_nb_day.txt
+```
+
+The answer cites the header, units row, `WRITE`, `FORMAT` and declaration, and
+keeps the unit the file prints apart from the unit the source comment gives. A
+label printed twice is ambiguous until you pass `position`. A label over another
+item is a `label_conflict`, and a place the source does not settle stays
+`unresolved` with the reason. `--check` compares the top of an actual file and
+reports it as measured. It gives a first value only when the header, units row
+and whole data row are ones the source could have printed. Needs format 10 facts. Method, worked examples and
+limits: [`docs/output_columns_experiment.md`](docs/output_columns_experiment.md).
+
+**What changed between two versions.** Build facts for each checkout with the
+same parser, then:
+
+```bash
+swatplus-compare --old old/swatplus-facts.json --new new/swatplus-facts.json --out report.md
+```
+
+It compares what each input file's reads consume (column order, type, repeats,
+defaults, links), then assignments, the conditions around them, and operator
+effects. A statement found on another line is counted, not listed as a change,
+and the count says whether the conditions around it are the same. `--json`
+gives the whole result. Add `--dataset <TxtInOut copy> --dataselector
+<mcp-server.js>` to have DataSelector check one dataset against both versions
+and count the rows each change touches, including rows that still parse but
+fill other variables. Nothing is run, so effects are labelled `predicted,
+unverified`. Method and limits:
+[`docs/version_comparison_experiment.md`](docs/version_comparison_experiment.md).
+
+**Checking one claim against the source.** `swatplus-verify` is a set of four
+pilots. It quotes lines only from a checkout whose fingerprint matches the facts:
+
+```bash
+swatplus-verify call hru_control et_pot hru_control.f90:297 --source swatplus --out call.json
+swatplus-verify recheck call.json --facts new/swatplus-facts.json --source new/swatplus
+swatplus-verify switch bsn_cc%pet --source swatplus
+swatplus-verify follow nut_nminrl --variable soil1%mn%no3 --budget hnb_d --source swatplus
+```
+
+`call` says whether A calls B at a line and returns a citation; `recheck` finds
+that citation in another revision. `switch` keeps a switch's default, documented
+options and tested values apart. `follow` takes one parameter or pool across one
+call and sets pool updates beside budget updates. What it cannot settle is
+`uncertain` or listed under `gaps`. Nothing is run. Method and limits:
+[`docs/verification_pilots_experiment.md`](docs/verification_pilots_experiment.md).
 
 ## Pairs with dataselector
 
@@ -182,8 +255,23 @@ tamandua/
 │   ├── trace.py       #   evidence for one variable path, by section
 │   ├── programs.py    #   the main program in main.f90.in, as a procedure
 │   ├── reads.py       #   where each value is read, and how
+│   ├── operators.py   #   which function an operator on whole records calls
+│   ├── operator_effects.py # what that function does to each field
+│   ├── operator_report.py  # swatplus-operators, the offline report
+│   ├── output_formats.py # the FORMAT of each write, and where it puts values
+│   ├── output_columns.py # which WRITE item fills a printed column
+│   ├── output_columns_cli.py # swatplus-columns
+│   ├── compare.py     #   what changed between two versions' facts
+│   ├── compare_cli.py #   swatplus-compare, the report
+│   ├── pinned.py      #   source lines, only from a tree that matches the facts
+│   ├── names.py       #   what a name stands for in a routine: imports, hosts, renames
+│   ├── claims.py      #   "A calls B here", checked and rechecked
+│   ├── switches.py    #   one switch: default, documented, tested
+│   ├── follow.py      #   one parameter or pool across one call
+│   ├── verify_cli.py  #   swatplus-verify
+│   ├── dataset_check.py # one dataset against both versions, by DataSelector
 │   └── layouts.py     #   input-file column layouts and the links between files
-├── mcp/server.py      # 19 read-only tools over the same objects
+├── mcp/server.py      # 21 read-only tools over the same objects
 ├── mcp/client.py      # generic MCP stdio client (talk to another server)
 ├── output/reader.py   # query a run's output files
 └── config.py          # loads docs/pins.toml

@@ -23,14 +23,16 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterable
 
 from tamandua.config import resolve_checkout
 from tamandua.index.analyze import analyze_project
 from tamandua.index.context import ContextNote, ContextRegion, ProcedureContext, procedure_context
 from tamandua.index.diagnostics import ScannerWarning, scan_source_warnings
+from tamandua.index.operators import OperatorFacts, OperatorUse, operator_facts
+from tamandua.index.output_formats import OutputFacts, file_formats
 from tamandua.index.programs import program_scanner
-from tamandua.index.reads import Read, Scope, Span, file_facts
+from tamandua.index.reads import Read, Scope, Span, file_facts, logical_statements
 from tamandua.index.scope import LoopScope, condition_for, loop_ranges
 
 #: Bumped when the extracted fields change shape, so a stale index is
@@ -49,8 +51,12 @@ from tamandua.index.scope import LoopScope, condition_for, loop_ranges
 #: for plain variables and arrays as well as derived-type paths.
 #: Format 7 adds assignments used as the action of a logical IF to ``writers``.
 #: Format 8 adds stored lexical control regions for ``context_at``.
+#: Format 9 adds ``operators``: the functions bound by ``interface operator``
+#: blocks and every use of one on a whole record, resolved or marked not.
+#: Format 10 adds ``output``: the format each ``write`` prints with, and the
+#: unit numbers and type names that stand for more than one thing.
 LOGICAL_IF_WRITER_FORMAT = 7
-INDEX_FORMAT_VERSION = "8"
+INDEX_FORMAT_VERSION = "10"
 
 # Assignment targets: `name`, `name(i)`, `name%comp`, `a%b(i)%c = ...`.
 # The negative lookahead keeps `==` comparisons out.
@@ -483,6 +489,12 @@ class SourceIndex:
     reads_indexed: bool = True
     #: Keyed by the lowercased procedure name, like ``procedures``.
     contexts: dict[str, ProcedureContext] = field(default_factory=dict)
+    #: Overloaded operators on whole records. ``None`` for facts that predate
+    #: format 9, so "no operator calls this" is never answered from them.
+    operators: OperatorFacts | None = None
+    #: How each ``write`` lays out its row. ``None`` for facts that predate
+    #: format 10.
+    output: OutputFacts | None = None
 
     # -- lookups; every consumer goes through these ----------------------
 
@@ -510,6 +522,17 @@ class SourceIndex:
     def callees_of(self, name: str) -> list[str]:
         proc = self.procedure(name)
         return sorted(set(proc.callees)) if proc else []
+
+    def operators_by_site(self) -> dict[tuple[str, int], list[OperatorUse]]:
+        """Record operators by ``(lowercased procedure, line)``, grouped once."""
+        facts = self.operators
+        cached = getattr(self, "_operator_sites_cache", None)
+        if cached is None or cached[0] is not facts:
+            sites: dict[tuple[str, int], list[OperatorUse]] = defaultdict(list)
+            for use in facts.uses if facts else ():
+                sites[use.procedure.lower(), use.line].append(use)
+            cached = self._operator_sites_cache = (facts, dict(sites))
+        return cached[1]
 
     def io_for_file(self, file: str) -> list[IOUse]:
         return self.io_by_file.get(file.strip().lower(), [])
@@ -1056,11 +1079,16 @@ def source_fingerprint(source: Path) -> str:
     touch a file without changing it, and a checkout can change a file without
     advancing its mtime.
     """
-    digest = hashlib.blake2b(digest_size=16)
     root = source.resolve()
-    for path in source_files(root):
-        digest.update(path.relative_to(root).as_posix().encode())
-        digest.update(path.read_bytes())
+    return fingerprint_of((path.relative_to(root).as_posix(), path.read_bytes()) for path in source_files(root))
+
+
+def fingerprint_of(files: Iterable[tuple[str, bytes]]) -> str:
+    """The fingerprint of files already read, as ``(relative path, content)`` in order."""
+    digest = hashlib.blake2b(digest_size=16)
+    for relative, content in files:
+        digest.update(relative.encode())
+        digest.update(content)
     return digest.hexdigest()
 
 
@@ -1198,6 +1226,28 @@ def output_unit_filenames(source: Path) -> dict[str, str]:
         for unit, name in _OPEN_HELPER_RE.findall(text):
             mapping[unit] = name
     return mapping
+
+
+def shared_output_units(source: Path) -> dict[str, list[str]]:
+    """Unit numbers ``open_output_file`` opens as more than one file.
+
+    :func:`output_unit_filenames` keeps one name per unit, so a write on one of
+    these is filed under a file it may not go to.
+    """
+    opened: dict[str, set[str]] = defaultdict(set)
+    for path in source_files(source):
+        for _, statement in logical_statements(path.read_text(encoding="utf-8", errors="replace")):
+            for unit, name in _OPEN_HELPER_RE.findall(statement):
+                opened[unit].add(name)
+    return {unit: sorted(names) for unit, names in sorted(opened.items()) if len(names) > 1}
+
+
+def duplicate_types(project: Any) -> dict[str, list[str]]:
+    """Type names declared more than once, with each ``module (file:line)``."""
+    found: dict[str, list[str]] = defaultdict(list)
+    for derived in project.types:
+        found[derived.name.lower()].append(f"{derived.module or 'none'} ({derived.location.label()})")
+    return {name: places for name, places in sorted(found.items()) if len(places) > 1}
 
 
 def declares_parameter(declaration: str | None) -> bool:
@@ -1824,7 +1874,10 @@ def _add_source_statements(
             if (selected is None or selected.path.replace("\\", "/") != relative
                     or selected.location.rsplit(":", 1)[-1].split("-", 1)[0] != str(span.start)):
                 continue
-            context = procedure_context(span.start, span.end, facts.procedure_statements.get(span.start, ()))
+            statements = facts.procedure_statements.get(span.start, ())
+            if index.output is not None:
+                index.output.formats.update(file_formats(span.procedure, statements))
+            context = procedure_context(span.start, span.end, statements)
             if path.suffix.lower() in {".f", ".for", ".ftn", ".f77"} or span.start == span.end:
                 context.unresolved = ContextNote(span.start, span.end,
                                                  "Free-form procedure boundaries are unavailable")
@@ -1933,6 +1986,8 @@ def build_source_index(
     index = SourceIndex(
         provenance=_provenance(source_dir, corpus_src),
         scanner_warnings=scanner_warnings,
+        output=OutputFacts(shared_units=shared_output_units(source_dir),
+                           duplicate_types=duplicate_types(project)),
     )
 
     for derived in project.types:
@@ -2120,4 +2175,5 @@ def build_source_index(
     _add_call_comparisons(index, project, call_statements, scopes)
     _add_copies(index, project, scopes)
     _add_source_statements(index, project, files_by_relative)
+    index.operators = operator_facts(project, files_by_relative)
     return index
