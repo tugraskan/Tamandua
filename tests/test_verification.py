@@ -395,6 +395,149 @@ def test_a_switch_keeps_default_documents_and_tests_apart(tree):
 
 
 @requires_corpus
+def test_switch_rejects_an_import_renamed_to_look_like_the_switch(tmp_path):
+    foreign = """\
+      module other_module
+        use pool_module, only: switches
+        type (switches) :: different
+      end module other_module
+      subroutine wrong
+        use other_module, only: cc => different
+        implicit none
+        integer :: n
+        if (cc%pet == 97) cc%pet = 98
+        n = cc%pet
+        cc = cc
+        open(902,file='wrong.dat')
+        read(902,*) cc
+      end subroutine wrong
+"""
+    ix, src = build(tmp_path / "source", foreign=foreign)
+    report = switch_report(ix, src, "cc%pet")
+    assert report["module"] == "pool_module"
+    assert {item["procedure"] for item in report["observed"]} == {"apply", "other_work"}
+    assert {item["procedure"] for item in report["pointers"]["investigator"]["watch"]} == {"apply", "other_work"}
+    assert report["inputs"] == report["assigned"] == report["other_uses"] == []
+    assert report["pointers"]["dataselector"]["columns"] == []
+    assert not any(item.get("value") == 97 for item in report["differences"])
+    assert not any(item["gap"] == "whole_record" for item in report["gaps"])
+    other = switch_report(ix, src, "different%pet")
+    assert [item["procedure"] for item in other["observed"]] == ["wrong"]
+    assert other["inputs"][0]["file"] == "wrong.dat"
+    assert other["assigned"][0]["procedure"] == other["other_uses"][0]["procedure"] == "wrong"
+    assert any(item["gap"] == "whole_record" for item in other["gaps"])
+
+
+@requires_corpus
+def test_switch_resolves_chained_renames_and_ignores_local_shadows(tmp_path):
+    relay = """\
+      module relay
+        use pool_module, only: first => cc
+      end module relay
+      subroutine using_alias
+        use relay, only: chosen => first
+        implicit none
+        if (chosen%pet == 5) chosen%pet=1
+        select case (chosen%pet)
+        case (6)
+        end select
+      end subroutine using_alias
+      subroutine local_copy
+        use pool_module, only: switches
+        implicit none
+        type(switches) :: cc
+        if (cc%pet == 97) cc%pet=99
+      end subroutine local_copy
+      subroutine takes_argument(cc)
+        use pool_module, only: switches
+        implicit none
+        type(switches) :: cc
+        if (cc%pet == 98) cc%pet=99
+      end subroutine takes_argument
+"""
+    report = switch_report(*build(tmp_path / "source", relay=relay), "cc%pet")
+    assert report["status"] == "reported"
+    renamed = [row for row in report["observed"] if row.get("local_path") == "chosen%pet"]
+    assert len(renamed) == 2
+    assert [item["procedure"] for item in report["assigned"]] == ["using_alias"]
+    assert {item["value"] for item in report["differences"] if "value" in item} == {6, 7}
+    assert report["counts"]["observed"]["total"] == 4
+
+
+@requires_corpus
+def test_switch_does_not_guess_between_two_modules(tmp_path):
+    spare = SECOND_POOL.replace("integer :: pet = 0", "integer :: pet = 9")
+    changed = OTHER.replace("use pool_module", "use spare_module")
+    ix, src = build(tmp_path / "source", spare=spare, other_work=changed)
+    ambiguous = switch_report(ix, src, "cc%pet")
+    assert ambiguous["reason"] == "ambiguous_declaration"
+    assert {d["via"][0]["module"] for d in ambiguous["candidates"]} == {"pool_module", "spare_module"}
+    assert "observed" not in ambiguous
+    assert switch_report(ix, src, "cc%pet", module="absent")["status"] == "uncertain"
+    for name, default, routine in [("POOL_MODULE", 0, "apply"), ("spare_module", 9, "other_work")]:
+        result = switch_report(ix, src, "cc%pet", module=name)
+        assert result["module"] == name.lower() and result["default"]["value"] == default
+        assert [row["procedure"] for row in result["observed"]] == [routine]
+    facts = tmp_path / "swatplus-facts.json"
+    save_snapshot(ix, facts)
+    save_rhs(ix, tmp_path / "swatplus-rhs.json")
+    output = tmp_path / "switch.json"
+    assert main(["switch", "cc%pet", "--module", "spare_module", "--source", str(src),
+                 "--facts", str(facts), "--out", str(output)]) == 0
+    assert json.loads(output.read_bytes()) == result
+
+
+@requires_corpus
+def test_switch_columns_use_the_readers_imports(tmp_path):
+    source = """\
+      module alternate
+        type other_codes
+          integer :: padding
+          integer :: pet
+        end type other_codes
+        type(other_codes) :: choices
+      end module alternate
+      subroutine read_original
+        use pool_module, only: cc
+        open(901,file='both.dat')
+        read(901,*) cc
+      end subroutine read_original
+      subroutine read_renamed
+        use alternate, only: cc => choices
+        open(902,file='both.dat')
+        read(902,*) cc
+      end subroutine read_renamed
+"""
+    ix, src = build(tmp_path / "source", readers=source)
+    for variable, proc, position in [("cc%pet", "read_original", 1), ("choices%pet", "read_renamed", 2)]:
+        result = switch_report(ix, src, variable)
+        entry, = result["inputs"]
+        assert entry["procedure"] == proc
+        pointer, = result["pointers"]["dataselector"]["columns"]
+        assert pointer["record_read_at"] == entry["at"]
+        assert pointer["position"] == position
+
+
+@requires_corpus
+def test_switch_ambiguous_use_withholds_every_site(tmp_path):
+    routine = """\
+      subroutine disputed
+        use pool_module
+        use spare_module
+        if (cc%pet == 98) cc%pet = 99
+        open(902,file='mixed.dat')
+        read(902,*) cc
+      end subroutine disputed
+"""
+    ix, src = build(tmp_path / "source", spare=SECOND_POOL, disputed=routine)
+    result = switch_report(ix, src, "cc%pet", module="pool_module")
+    assert any(row["gap"] == "binding" and row["at"].startswith("disputed.f90:") for row in result["gaps"])
+    assert result["inputs"] == result["assigned"] == []
+    assert all(row["procedure"] != "disputed" for row in result["observed"])
+    assert result["pointers"]["dataselector"]["columns"] == []
+
+
+@requires_corpus
 def test_a_switch_test_that_cannot_be_read_is_a_gap(tmp_path):
     text = OTHER.replace("select case (cc%pet)", "select case (cc%pet + 1)")
     found = switch_report(*build(tmp_path / "a", other_work=text, apply=APPLY.replace("/= 1", "/= jj")), "cc%pet")

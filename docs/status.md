@@ -39,7 +39,7 @@ and more accurate on SWAT+, not to be an assistant.
 | Live reload | one running process picked up a replaced facts file on its next request |
 | Frozen source navigation | **12/12**, including `aquifer.aqu` → `aqu_read` |
 | Output reader vs. independent `awk` | exact match on real Ames data |
-| Tests | real-source gate **859 pass, 0 skipped**, with `SWATPLUS_DATASELECTOR` naming a DataSelector `dist/mcp-server.js` as well (one test skips without it); **665/194** with none of them. Both measured 2026-12-23 at format 10, on the pinned tree, and include `tests/test_ant_harness.py`. The format-6 code gave 374 and 330/44 on 2026-10-13. |
+| Tests | real-source gate **864 pass, 0 skipped**, with `SWATPLUS_DATASELECTOR` naming a DataSelector `dist/mcp-server.js` as well (one test skips without it); **665/199** with none of them. Both measured 2026-12-23 at format 10, on the pinned tree, and include `tests/test_ant_harness.py`. The format-6 code gave 374 and 330/44 on 2026-10-13. |
 | | The format-6 counts exclude `tests/test_ant_harness.py`; see the httpx note below. |
 | Output rows laid out vs gfortran 12.2 | **288 of 288 agree** on 62.0.0, 335 of 335 on dev; 100 and 96 rows not compared |
 | Record operators vs gfortran 12.2 | **1,063 of 1,063 agree**, by file, statement and function |

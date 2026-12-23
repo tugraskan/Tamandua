@@ -228,8 +228,10 @@ swatplus-verify follow nut_nminrl --variable soil1%mn%no3 --budget hnb_d --sourc
 
 `call` says whether A calls B at a line and returns a citation; `recheck` finds
 that citation in another revision. `switch` keeps a switch's default, documented
-options and tested values apart. `follow` takes one parameter or pool across one
-call and sets pool updates beside budget updates. What it cannot settle is
+options and tested values apart. It follows renamed imports. If two modules
+declare the same path, choose the defining module with `--module basin_module`.
+`follow` takes one parameter or pool across one call and sets pool updates
+beside budget updates. What it cannot settle is
 `uncertain` or listed under `gaps`. Nothing is run. Method and limits:
 [`docs/verification_pilots_experiment.md`](docs/verification_pilots_experiment.md).
 

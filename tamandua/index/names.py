@@ -284,6 +284,34 @@ class Names:
 
     # ------------------------------------------------------------- lookup
 
+    def module_variable(self, module: str, name: str) -> Binding:
+        """Look up a declaration in its defining module, without following imports."""
+        units = self.modules(module)
+        if len(units) == 1:
+            found = self._own(units[0], name)
+            if found is not None and found.kind == MODULE_VARIABLE:
+                return found
+        return Binding(UNRESOLVED, name, message=f"cannot locate a unique declaration of {name} in {module}")
+
+    def import_spellings(self, name: str) -> list[str]:
+        """Candidate spellings, including chained renames. Resolve each at its use site."""
+        renames: dict[str, set[str]] = {}
+        for file, text in self.source.files.items():
+            if "=>" not in text:
+                continue
+            for unit in self.units(file):
+                for use in self.spec(unit).imports:
+                    for local, remote in use.names:
+                        if local != remote:
+                            renames.setdefault(remote, set()).add(local)
+        seen, pending = {name}, [name]
+        while pending:
+            for local in renames.get(pending.pop(), ()):
+                if local not in seen:
+                    pending.append(local)
+                    seen.add(local)
+        return sorted(seen)
+
     def resolve(self, scope: "Scope", name: str) -> Binding:
         """What ``name`` is in a routine."""
         unit, name = self.unit(scope), name.strip().lower()

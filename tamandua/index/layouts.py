@@ -39,9 +39,9 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
-from tamandua.index.build import Field, IOUse, Procedure, SourceIndex, path_prefixes
+from tamandua.index.build import Field, IOUse, ModuleVariable, Procedure, SourceIndex, path_prefixes
 
 #: Bumped whenever the JSON shape changes, independent of the facts format.
 #: Format 2 adds ``references`` to columns: the row of another file a column's
@@ -246,10 +246,15 @@ class _Entity:
     declared_at: str | None
 
 
+# A pinned source query can resolve renamed imports before expanding the record.
+_ModuleLookup = Callable[[str], ModuleVariable | None]
+
+
 class _Resolver:
     """Expand one procedure's read fields into columns."""
 
-    def __init__(self, index: SourceIndex, proc: Procedure):
+    def __init__(self, index: SourceIndex, proc: Procedure, lookup: _ModuleLookup | None = None):
+        self.lookup = lookup
         self.index = index
         self.proc = proc
         self.problems: list[str] = []
@@ -262,7 +267,7 @@ class _Resolver:
             return int(text)
         # A named constant: `dimension(mlyr)` with `integer, parameter ::
         # mlyr = 10` in a module the procedure can see.
-        for variable in self.index.module_variables_named(text):
+        for variable in self._module_variables(text):
             if variable.is_parameter and variable.initial and \
                     re.fullmatch(r"[+-]?\d+", variable.initial.strip()):
                 return int(variable.initial.strip())
@@ -292,6 +297,12 @@ class _Resolver:
 
     # -- names
 
+    def _module_variables(self, name: str) -> list[ModuleVariable]:
+        if self.lookup is None:
+            return self.index.module_variables_named(name)
+        variable = self.lookup(name)
+        return [variable] if variable else []
+
     def _root(self, name: str) -> _Entity | None:
         wanted = name.lower()
         for item in [*self.proc.arguments, *self.proc.locals]:
@@ -299,7 +310,7 @@ class _Resolver:
                 return _Entity(item.name, item.vartype, item.declaration,
                                item.units, item.description,
                                f"{_location_name(self.proc)}:{item.line}")
-        candidates = self.index.module_variables_named(wanted)
+        candidates = self._module_variables(wanted)
         if len(candidates) > 1:
             # 15 names are declared in more than one module; the procedure's
             # own `use` statements say which one it means.
@@ -485,7 +496,7 @@ def _loops(index: SourceIndex, proc: Procedure, line: int) -> list[str] | None:
 
 
 def _procedure_records(
-    index: SourceIndex, proc: Procedure, uses: list[IOUse],
+    index: SourceIndex, proc: Procedure, uses: list[IOUse], lookup: _ModuleLookup | None = None,
 ) -> tuple[list[PreambleLine], list[Record]]:
     """Preamble and records one procedure reads from one file."""
     uses = sorted(uses, key=lambda use: use.line)
@@ -497,7 +508,7 @@ def _procedure_records(
         reads = [use for use in reads if use.line > rewinds[-1]]
     backspaces = [use.line for use in uses if use.op == "backspace"]
 
-    resolver = _Resolver(index, proc)
+    resolver = _Resolver(index, proc, lookup)
     resolved = [(use, *resolver.read(use)) for use in reads]
 
     def is_probe(position: int) -> bool:

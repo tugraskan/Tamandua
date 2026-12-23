@@ -65,6 +65,7 @@ def build_parser() -> argparse.ArgumentParser:
     switch = commands.add_parser("switch", parents=[common, paging(SWITCH_SECTIONS)],
                                  help="default, documented options and tests of a switch")
     switch.add_argument("variable", nargs="?", default=DEFAULT_SWITCH)
+    switch.add_argument("--module", default="", help="defining module for a switch with multiple declarations")
     follow = commands.add_parser("follow", parents=[common, paging(FOLLOW_SECTIONS)],
                                  help="one parameter or pool across one call")
     follow.add_argument("callee")
@@ -90,7 +91,7 @@ def _answer(args: argparse.Namespace) -> dict[str, Any]:
         return recheck_call(cited, index, args.source)
     page = {"section": args.section, "offset": args.offset, "limit": args.limit}
     if args.command == "switch":
-        return switch_report(index, args.source, args.variable, **page)
+        return switch_report(index, args.source, args.variable, module=args.module, **page)
     return follow_call(index, args.source, args.callee, dummy=args.dummy, variable=args.variable, caller=args.caller,
                        budgets=tuple(args.budget), **page)
 

@@ -14,14 +14,16 @@ and Investigator need to answer those.
 from __future__ import annotations
 
 import re
+import sys
 from pathlib import Path
 from typing import Any
 
 from tamandua.index.build import (
-    _LOGICAL_RE, SourceIndex, _top_level, _unparenthesise, field_path, if_condition, path_prefixes,
+    _LOGICAL_RE, ModuleVariable, SourceIndex, _top_level, _unparenthesise, field_path, if_condition, path_prefixes,
 )
 from tamandua.index.context import _classify
-from tamandua.index.layouts import file_layout, layout_json
+from tamandua.index.layouts import _procedure_records
+from tamandua.index.names import MODULE_VARIABLE, UNDECLARED, UNRESOLVED, Binding
 from tamandua.index.pinned import DEFAULT_LIMIT, PinnedSource, Scope, Unverifiable, paged, pin
 from tamandua.index.reads import _DO_WHILE, _LABEL, LogicalStatement, _closing, split_top_level
 from tamandua.index.trace import _declarations
@@ -146,14 +148,55 @@ def _documented(pinned: PinnedSource, declared: dict[str, Any]) -> list[dict[str
     return rows
 
 
-def _pointers(index: SourceIndex, path: str, files: list[str], observed: list[dict]) -> dict[str, Any]:
+def _target(pinned: PinnedSource, path: str, module: str) -> tuple[Binding, dict]:
+    """Select one module declaration independently of local variables and dummy arguments."""
+    root, *parts = path.split("%")
+    candidates = []
+    for row in _declarations(pinned.index, path):
+        owner = row.get("via", [row])[0].get("module")
+        if owner and (not module or owner.lower() == module):
+            binding = pinned.names.module_variable(owner.lower(), root)
+            state, why = pinned.names.component(binding, parts)
+            if state == "unknown" or binding.kind == UNRESOLVED:
+                raise Unverifiable("unresolved_declaration", why or binding.describe(), module=owner)
+            if state == "known" and row.get("match") != "unresolved_component":
+                candidates.append((binding, row))
+    if len(candidates) != 1:
+        reason = "ambiguous_declaration" if candidates else "undeclared"
+        hint = " Specify the defining module." if candidates else ""
+        raise Unverifiable(reason, f"{len(candidates)} module declarations fit {path}.{hint}",
+                           candidates=[row for _, row in candidates])
+    return candidates[0]
+
+
+def _pointers(pinned: PinnedSource, path: str, declared_at: str, inputs: list[dict], observed: list[dict]) -> dict:
+    index = pinned.index
     columns = []
-    for file in files:
-        found = file_layout(index, file)
-        layout = layout_json(found) if found else {"records": []}
-        columns += [{"file": file, "column": column["name"], "position": column["position"],
-                     "data_starts_after_line": layout["data_starts_after"], "record_read_at": record["at"]}
-                    for record in layout["records"] for column in record["columns"] if column["path"].lower() == path]
+    # A file can have several readers with different imports. Expand each verified
+    # record in its own scope, including fields that precede the switch.
+    readers: dict[tuple[str, str], set[tuple[str, str]]] = {}
+    for row in inputs:
+        readers.setdefault((row["file"], row["procedure"]), set()).add((row["at"], row.get("local_path", path)))
+    for (file, procedure), wanted in sorted(readers.items()):
+        scope = pinned.scope(procedure)
+
+        def lookup(name: str, scope: Scope = scope) -> ModuleVariable | None:
+            binding = pinned.names.resolve(scope, name)
+            if binding.kind != MODULE_VARIABLE:
+                return None
+            return index.module_variables.get((binding.owner, binding.name))
+
+        uses = [use for use in index.io_for_file(file) if use.procedure.lower() == procedure.lower()]
+        preamble, records = _procedure_records(index, scope.proc, uses, lookup)
+        for record in records:
+            if not record.complete:
+                continue
+            for position, column in enumerate(record.columns, 1):
+                if column.repeat:
+                    break  # The following positions depend on a run-time count.
+                if (record.at, column.path.lower()) in wanted and column.declared_at == declared_at:
+                    columns.append({"file": file, "column": column.name, "position": position,
+                                    "data_starts_after_line": len(preamble), "record_read_at": record.at})
     return {"dataselector": {"question": "What does this dataset set?", "columns": columns},
             "investigator": {"question": "Which branch ran, with what value?", "variable": path,
                              "source_commit": index.provenance.source_commit,
@@ -162,25 +205,25 @@ def _pointers(index: SourceIndex, path: str, files: list[str], observed: list[di
 
 
 def switch_report(index: SourceIndex, source: PinnedSource | Path | str | None, variable: str = DEFAULT_SWITCH, *,
-                  section: str = "", offset: int = 0, limit: int = DEFAULT_LIMIT) -> dict[str, Any]:
+                  module: str = "", section: str = "", offset: int = 0, limit: int = DEFAULT_LIMIT) -> dict[str, Any]:
     """Default, documented options and observed tests of one switch, kept apart."""
     path = field_path(variable)
     if path is None or "%" not in path:
         raise ValueError("variable must be a component path such as bsn_cc%pet")
-    head = {"variable": path}
+    module = module.strip().lower()
+    if module and not re.fullmatch(r"[a-z_][a-z0-9_]*", module):
+        raise ValueError("module must be a Fortran module name")
+    head = {"variable": path, **({"module": module} if module else {})}
     tail = {"pin": pin(index), "limits": LIMITS}
     try:
         pinned = PinnedSource.open(index, source)
         if not index.reads_indexed:
             raise Unverifiable("facts_without_reads", "These facts carry no reads; the RHS sidecar is missing.")
-        declared = [row for row in _declarations(index, path) if row.get("match") != "unresolved_component"]
-        if len(declared) != 1:
-            raise Unverifiable("ambiguous_declaration" if declared else "undeclared",
-                               f"{len(declared)} declarations fit {path}.", candidates=declared)
+        target, row = _target(pinned, path, module)
+        head["module"] = target.owner
     except Unverifiable as problem:
         return {**head, "status": UNCERTAIN, **problem.json(), **tail}
 
-    row = declared[0]
     gaps: list[dict[str, Any]] = [
         {"gap": "configured_value", "message": "The value a dataset sets is not in the source. Ask DataSelector."},
         {"gap": "executed_branch", "message": "No branch here is shown to have run. Ask Investigator."}]
@@ -200,31 +243,51 @@ def switch_report(index: SourceIndex, source: PinnedSource | Path | str | None, 
     observed: list[dict[str, Any]] = []
     others: list[dict[str, Any]] = []
     literal: list[tuple[dict[str, Any], str]] = []
-    seen: set[tuple[str, int]] = set()
-    for read in sorted(set(index.reads.get(path, ())), key=lambda item: (item.procedure.lower(), item.line, item.kind)):
-        try:
-            scope = pinned.scope(read.procedure)
-        except Unverifiable as problem:
-            gaps.append({"gap": "use", "at": read.site, **problem.json()})
+    root, suffix = path.split("%", 1)
+    paths = [f"{local}%{suffix}" for local in pinned.names.import_spellings(root)]
+    checked: dict[tuple[str, str], Scope | None] = {}
+
+    def at_site(procedure: str, local_path: str, line: int) -> Scope | None:
+        """Keep every kind of evidence on the same declaration, even for whole-record I/O."""
+        local = local_path.split("%", 1)[0]
+        key = procedure.lower(), local
+        if key not in checked:
+            checked[key] = None
+            try:
+                scope = pinned.scope(procedure)
+                binding = pinned.names.resolve(scope, local)
+                if binding.key == target.key:
+                    checked[key] = scope
+                elif binding.kind in (UNRESOLVED, UNDECLARED):
+                    gaps.append({"gap": "binding", "at": f"{scope.file}:{line}", "name": local,
+                                 "message": binding.describe(), "bound_to": binding.json()})
+            except Unverifiable as problem:
+                gaps.append({"gap": "binding", "at": f"{procedure}:{line}", **problem.json()})
+        return checked[key]
+
+    seen: set[tuple[str, int, str]] = set()
+    reads = [(read, local_path) for local_path in paths for read in set(index.reads.get(local_path, ()))]
+    for read, local_path in sorted(reads, key=lambda pair: (pair[0].procedure.lower(), pair[0].line,
+                                                            pair[0].kind, pair[1])):
+        scope = at_site(read.procedure, local_path, read.line)
+        if scope is None:
             continue
-        if pinned.side.scope(read.procedure, path) != "shared":
-            gaps.append({"gap": "use", "at": f"{scope.file}:{read.line}", "message": f"{path.split('%')[0]} is a "
-                         "local name or argument here, so this may be another variable."})
-            continue
+        alias = {"local_path": local_path} if local_path != path else {}
         for item in (item for item in scope.statements if item.line == read.line):
             if read.kind != "condition":
-                others.append({"kind": read.kind, "detail": read.detail, **pinned.evidence(scope, item)})
+                others.append({**alias, "kind": read.kind, "detail": read.detail, **pinned.evidence(scope, item)})
                 continue
             text = _LABEL.sub("", item.text)
-            if path not in re.sub(r"\s+", "", _bare(text)) or (read.procedure.lower(), id(item)) in seen:
+            key = (read.procedure.lower(), id(item), local_path)
+            if local_path not in re.sub(r"\s+", "", _bare(text)) or key in seen:
                 continue
-            seen.add((read.procedure.lower(), id(item)))
-            entry: dict[str, Any] = {"construct": read.detail, **pinned.evidence(scope, item)}
+            seen.add(key)
+            entry: dict[str, Any] = {**alias, "construct": read.detail, **pinned.evidence(scope, item)}
             unread: list[str] = []
             if read.detail == "select case":
                 subject = text[text.index("(") + 1:_closing(text, text.index("("))]
                 rows, unread, has_default, closed = _branches(pinned, scope, item)
-                if field_path(_unparenthesise(subject)) != path:
+                if field_path(_unparenthesise(subject)) != local_path:
                     unread.append(subject)
                 elif not closed:
                     gaps.append({"gap": "branches", "at": entry["at"], "message": "The end of this select was not "
@@ -235,36 +298,38 @@ def switch_report(index: SourceIndex, source: PinnedSource | Path | str | None, 
             else:
                 loop = _DO_WHILE.match(text)
                 condition = (text[loop.end():_closing(text, loop.end() - 1)] if loop else if_condition(text))
-                entry["tests"], unread = _tests(condition, path) if condition is not None else ([], [text])
+                entry["tests"], unread = _tests(condition, local_path) if condition is not None else ([], [text])
                 literal += [(test, entry["at"]) for test in entry["tests"]]
             observed.append(entry)
             gaps += [{"gap": "value", "at": entry["at"], "message": "Compared with something other than an integer "
                       "literal, or in a way not read here.", "part": part} for part in unread]
-    records = path_prefixes(path)[:-1]
-    for record in records:
-        sites = sorted({read.site for read in index.reads.get(record, ()) if read.kind != "index"})
-        if sites:
-            gaps.append({"gap": "whole_record", "message": f"{record} is also used whole, which may carry the switch "
-                         "elsewhere.", "sites": sites[:DEFAULT_LIMIT], "omitted": max(0, len(sites) - DEFAULT_LIMIT)})
-
-    details, omitted = index.writer_report(path)
     inputs, assigned = [], []
-    for found in details:
-        procedure, _, number = found["at"].rpartition(":")
-        try:
-            scope = pinned.scope(procedure)
-            items = [pinned.evidence(scope, item) for item in scope.statements if item.line == int(number)]
-        except Unverifiable as problem:
-            gaps.append({"gap": "assignment", "at": found["at"], **problem.json()})
-            continue
-        (inputs if found.get("via") == "read" else assigned).extend(
-            {**({"file": found["file"], "target": found["target"]} if found.get("via") else {}), **item}
-            for item in items)
-    for record in records:
-        for site in index.writers_of(record):
-            gaps.append({"gap": "whole_record", "at": site, "message": f"{record} is assigned whole here."})
-    if omitted:
-        gaps.append({"gap": "inputs", "message": "Further READ sites are only counted.", "omitted": omitted})
+    for local_path in paths:
+        for record in path_prefixes(local_path)[:-1]:
+            sites = sorted({read.site for read in index.reads.get(record, ())
+                            if read.kind != "index" and at_site(read.procedure, record, read.line)})
+            if sites:
+                gaps.append({"gap": "whole_record", "message": f"{record} is also used whole, which may carry the "
+                             "switch elsewhere.", "sites": sites[:DEFAULT_LIMIT],
+                             "omitted": max(0, len(sites) - DEFAULT_LIMIT)})
+            for site in index.writers_of(record):
+                procedure, _, number = site.rpartition(":")
+                if at_site(procedure, record, int(number)):
+                    gaps.append({"gap": "whole_record", "at": site, "message": f"{record} is assigned whole here."})
+
+        # Filter by binding before paging. Unrelated READs must not consume the limit.
+        details, _ = index.writer_report(local_path, max_reads=sys.maxsize)
+        for found in details:
+            procedure, _, number = found["at"].rpartition(":")
+            scope = at_site(procedure, local_path, int(number))
+            if scope is None:
+                continue
+            alias = {"local_path": local_path} if local_path != path else {}
+            via_read = found.get("via") == "read"
+            extra = {"file": found["file"], "target": found["target"]} if via_read else {}
+            (inputs if via_read else assigned).extend(
+                {**alias, **extra, **pinned.evidence(scope, item)}
+                for item in scope.statements if item.line == int(number))
 
     differences: list[dict[str, Any]] = []
     codes = {item["value"]: item for item in documented}
@@ -289,6 +354,5 @@ def switch_report(index: SourceIndex, source: PinnedSource | Path | str | None, 
 
     sections = {"documented": documented, "observed": observed, "differences": differences, "other_uses": others,
                 "assigned": assigned, "inputs": inputs, "gaps": gaps}
-    files = sorted({item["file"] for item in inputs})
     return {**head, "status": REPORTED, "default": default, **paged(sections, section, offset, limit),
-            "pointers": _pointers(index, path, files, observed), **tail}
+            "pointers": _pointers(pinned, path, row["at"], inputs, observed), **tail}

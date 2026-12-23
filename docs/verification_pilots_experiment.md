@@ -122,6 +122,18 @@ tree has such a line, but a test does, and the answer there is `uncertain`.
 
 ## 2. The PET switch
 
+`switch` follows the variable back to its defining module. If several modules
+declare the same path, the report returns `uncertain` and lists the candidates.
+Choose one with `swatplus-verify switch bsn_cc%pet --module basin_module --source swatplus`
+or `switch_report(index, source, "bsn_cc%pet", module="basin_module")`.
+
+Each use must resolve to that declaration. For example, after
+`use basin_module, only: chosen => bsn_cc`, the report includes `chosen%pet`
+and records that spelling in `local_path`. A local variable or argument called
+`bsn_cc` is excluded. The same check applies to assignments and file reads.
+When several routines read the same file, each column position comes from
+the specific routine and record that read the switch.
+
 `bsn_cc%pet` on 62.0.0, kept in three separate places in the answer:
 
 | | |
@@ -196,8 +208,9 @@ Whether this saves a client tokens was **not measured**.
 - `include`, submodules and `use` inside a `block` leave names unresolved. So does
   a `use` of a module outside the source, for names found nowhere nearer.
   `private` applied to a module's name (Fortran 2018) is not read.
-- `switch` still finds uses by path and local names only. It does not use
-  `names.py`, so another module's variable of the same name would be mixed in.
+- `switch` targets module variables. An import it cannot resolve leaves a
+  `binding` gap. It omits column positions for incomplete records and for
+  fields at or beyond a variable-length repeat.
 - A pair needs identical term text, or shared variables for a named budget.
   `a*b` and `b*a` do not match. Signs are as written; `set_between` uses line
   order, not loop order.
