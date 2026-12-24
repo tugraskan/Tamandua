@@ -171,12 +171,21 @@ def t_record_operators(index: SourceIndex, procedure: str) -> Any:
     return answer
 
 
+def _io_rows(uses: list[Any]) -> list[dict]:
+    rows = _rows(uses)
+    # Keep the original compact table when no record has a guarded retry.
+    if not any(row.get("buffered") for row in rows):
+        for row in rows:
+            row.pop("buffered", None)
+    return rows
+
+
 def t_file_io(index: SourceIndex, file: str, summary: bool = False) -> Any:
     if not isinstance(summary, bool):
         raise ValueError("summary must be a boolean")
     uses = index.io_for_file(file)
     if not summary:
-        return _rows(uses)
+        return _io_rows(uses)
 
     grouped: dict[str, dict[str, list[int]]] = defaultdict(lambda: defaultdict(list))
     for use in uses:
@@ -204,7 +213,7 @@ def t_file_io(index: SourceIndex, file: str, summary: bool = False) -> Any:
 
 
 def t_unit_users(index: SourceIndex, unit: str, op: str = "") -> Any:
-    return _rows(index.io_for_unit(unit, op))
+    return _io_rows(index.io_for_unit(unit, op))
 
 
 def t_writers(index: SourceIndex, variable: str) -> Any:

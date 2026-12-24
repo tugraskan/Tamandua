@@ -341,8 +341,11 @@ class _Inputs:
             if key.startswith("unit_") or not statements:
                 continue
             layout = self.layouts.get(key)
-            reads = [self._read(record) for record in (layout.records if layout else [])]
+            reads = [self._read(record, record.buffered["buffer"] if record.buffered else None)
+                     for record in (layout.records if layout else [])]
             for use in statements:
+                if use.buffered:
+                    continue  # already linked to its physical record
                 name = use.fields[0].strip().lower() if len(use.fields) == 1 else ""
                 internal = self.layouts.get(f"unit_{name}") if name else None
                 # Two files read into one buffer: which one a value came from is not known.

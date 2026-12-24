@@ -131403,7 +131403,7 @@
    }
   ]
  },
- "index_format": "10",
+ "index_format": "11",
  "io": [
   {
    "fields": [
@@ -385921,8 +385921,8 @@
  ],
  "provenance": {
   "compile_status": "not_checked",
-  "format_version": "10",
-  "generated_at": "2026-12-23T03:26:07Z",
+  "format_version": "11",
+  "generated_at": "2026-12-24T15:02:53Z",
   "parser_commit": "110c2a24fd584b181e15cec8e3eeb9233c0945ad",
   "source_commit": "de210d64db4f1d75e110bd6af33ea9c333d27b8a",
   "source_describe": "62.0.0",

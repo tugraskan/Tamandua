@@ -104,6 +104,14 @@ facts with `swatplus-build` first and pass them with `--facts`. It reports
 what the model reads, not everything a file may hold, and carries no header
 names; see [`docs/layouts_experiment.md`](docs/layouts_experiment.md).
 
+**Buffered input rows.** Facts format 11 and layout format 3 preserve the
+physical read and its internal parse. On SWAT+ dev `b47b6ff`, `plants.plt`
+has a 58-field main record. The optional `buffered.retry` describes a second
+parse of the same row after a failure. It requires 55 fields and nonzero
+`bsn_cc%nam1`. Check that setting in the selected dataset before applying
+the three defaults after field 53. Rebuild older facts to get this evidence.
+The bundled 62.0.0 layout still describes direct reads of 56 or 57 fields.
+
 **Links between input files.** A column whose value names a row of another
 file carries `references`: `hru-data.hru`'s `land_use_mgt` → `landuse.lum`
 `name`, evidence `hru_read.f90:71`. SWAT+ declares no foreign keys; it
@@ -195,7 +203,7 @@ label printed twice is ambiguous until you pass `position`. A label over another
 item is a `label_conflict`, and a place the source does not settle stays
 `unresolved` with the reason. `--check` compares the top of an actual file and
 reports it as measured. It gives a first value only when the header, units row
-and whole data row are ones the source could have printed. Needs format 10 facts. Method, worked examples and
+and whole data row are ones the source could have printed. Needs format 10 or newer facts. Method, worked examples and
 limits: [`docs/output_columns_experiment.md`](docs/output_columns_experiment.md).
 
 **What changed between two versions.** Build facts for each checkout with the

@@ -27,6 +27,7 @@ from typing import Any, Iterable
 
 from tamandua.config import resolve_checkout
 from tamandua.index.analyze import analyze_project
+from tamandua.index.buffered import buffered_reads
 from tamandua.index.context import ContextNote, ContextRegion, ProcedureContext, procedure_context
 from tamandua.index.diagnostics import ScannerWarning, scan_source_warnings
 from tamandua.index.operators import OperatorFacts, OperatorUse, operator_facts
@@ -55,8 +56,9 @@ from tamandua.index.scope import LoopScope, condition_for, loop_ranges
 #: blocks and every use of one on a whole record, resolved or marked not.
 #: Format 10 adds ``output``: the format each ``write`` prints with, and the
 #: unit numbers and type names that stand for more than one thing.
+#: Format 11 connects a buffered record to its guarded internal retry.
 LOGICAL_IF_WRITER_FORMAT = 7
-INDEX_FORMAT_VERSION = "10"
+INDEX_FORMAT_VERSION = "11"
 
 # Assignment targets: `name`, `name(i)`, `name%comp`, `a%b(i)%c = ...`.
 # The negative lookahead keeps `==` comparisons out.
@@ -198,6 +200,7 @@ class IOUse:
     procedure: str
     line: int
     fields: tuple[str, ...] = ()
+    buffered: dict[str, Any] | None = None
 
 
 @dataclass
@@ -1855,9 +1858,12 @@ def _add_source_statements(
             procedure=proc.name, start=location.line,
             end=location.end_line or location.line,
             scope=scopes[proc.name.lower()]))
+    by_line: dict[tuple[str, int], IOUse] = {}
     written: dict[tuple[str, int], str] = {}
     for uses in index.io_by_file.values():
         for use in uses:
+            if use.op == "read" and len(use.fields) == 1:
+                by_line[use.procedure.lower(), use.line] = use
             # `unit_*` is the scanner's name for a unit it could not tie to a
             # file; the read keeps the unit as written instead.
             if use.op == "write" and not use.file.startswith("unit_"):
@@ -1875,6 +1881,21 @@ def _add_source_statements(
                     or selected.location.rsplit(":", 1)[-1].split("-", 1)[0] != str(span.start)):
                 continue
             statements = facts.procedure_statements.get(span.start, ())
+            for line, info in buffered_reads(statements).items():
+                name, buffer = span.procedure.lower(), info["buffer"]
+                physical = by_line.get((name, line))
+                if (physical is None or physical.file.startswith("unit_")
+                        or physical.fields[0].lower() != buffer):
+                    continue
+                if not any(v.name.lower() == buffer and (v.vartype or "").lower().startswith("character")
+                           and "dimension" not in v.declaration.lower()
+                           and not re.search(rf"\b{buffer}\s*\(", v.declaration, re.I)
+                           for v in selected.locals):
+                    continue
+                parses = [by_line.get((name, item["parse_line"])) for item in (info, info["retry"])]
+                if all(u and (u.unit or "").lower() == buffer and u.fields[0].lower() == info["target"]
+                       for u in parses):
+                    physical.buffered = info
             if index.output is not None:
                 index.output.formats.update(file_formats(span.procedure, statements))
             context = procedure_context(span.start, span.end, statements)

@@ -37,7 +37,7 @@ from the bundled snapshot, so it needs neither the parser nor a checkout.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Callable
 
@@ -46,7 +46,8 @@ from tamandua.index.build import Field, IOUse, ModuleVariable, Procedure, Source
 #: Bumped whenever the JSON shape changes, independent of the facts format.
 #: Format 2 adds ``references`` to columns: the row of another file a column's
 #: value names, with the comparison that shows it.
-LAYOUT_FORMAT = "2"
+#: Format 3 attaches source-derived retry conditions to buffered records.
+LAYOUT_FORMAT = "3"
 
 _TYPE_RE = re.compile(r"^\s*(?:type|class)\s*\(\s*(\w+)\s*\)", re.IGNORECASE)
 _DIMENSION_RE = re.compile(r"\bdimension\s*\(", re.IGNORECASE)
@@ -119,6 +120,7 @@ class Record:
     #: Fields that could not be expanded, with why. Non-empty means the column
     #: list is incomplete, so a consumer must not treat it as the whole record.
     unresolved: list[str] = field(default_factory=list)
+    buffered: dict[str, Any] | None = None
 
     @property
     def complete(self) -> bool:
@@ -509,6 +511,9 @@ def _procedure_records(
     backspaces = [use.line for use in uses if use.op == "backspace"]
 
     resolver = _Resolver(index, proc, lookup)
+    # Expand the internal target at the physical read. The retry consumes
+    # the same text and never advances the file to another row.
+    reads = [replace(use, fields=(use.buffered["target"],)) if use.buffered else use for use in reads]
     resolved = [(use, *resolver.read(use)) for use in reads]
 
     def is_probe(position: int) -> bool:
@@ -574,10 +579,16 @@ def _procedure_records(
 
     records: list[Record] = []
     for (use, columns, problems), loops in zip(data, loop_lists):
+        if use.buffered:
+            retry = use.buffered["retry"]
+            start, added = retry["insert_after"], len(retry["defaults"])
+            if (len(columns) != retry["width"] + added or any(c.repeat for c in columns)
+                    or not all((c.vartype or "").lower().startswith("real") for c in columns[start:start + added])):
+                problems.append("Buffered retry does not match the expanded record")
         records.append(Record(
             role="", procedure=proc.name,
             at=f"{_location_name(proc)}:{use.line}",
-            loops=loops or [], columns=columns, unresolved=problems,
+            loops=loops or [], columns=columns, unresolved=problems, buffered=use.buffered,
         ))
     if not records:
         return preamble, []
@@ -1161,6 +1172,7 @@ def layout_json(layout: FileLayout) -> dict[str, Any]:
                 "at": record.at,
                 "loops": record.loops,
                 "complete": record.complete,
+                **({"buffered": record.buffered} if record.buffered else {}),
                 "unresolved": record.unresolved,
                 "columns": [
                     _column_json(position, column)

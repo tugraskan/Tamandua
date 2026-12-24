@@ -64,7 +64,7 @@ with neither the parser nor a SWAT+ checkout present.
 export SWATPLUS_SOURCE=/path/to/swatplus
 export SWATPLUS_REFERENCE_CORPUS=/path/to/swatplus-reference-corpus  # the parser
 pip install -e ".[dev]"
-python -m pytest -q          # 864 pass with source, parser, Ames + SWATPLUS_DATASELECTOR; 665/199 without
+python -m pytest -q          # 866 pass with source, parser, Ames + SWATPLUS_DATASELECTOR, 666/200 without
 ```
 
 `swatplus-build` from inside a SWAT+ checkout writes the facts file and

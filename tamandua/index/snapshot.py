@@ -90,6 +90,7 @@ def _io_to_json(use: IOUse) -> dict[str, Any]:
         "file": use.file, "op": use.op, "unit": use.unit,
         "procedure": use.procedure, "line": use.line,
         "fields": list(use.fields),
+        **({"buffered": use.buffered} if use.buffered else {}),
     }
 
 
@@ -98,6 +99,7 @@ def _io_from_json(raw: dict[str, Any]) -> IOUse:
         file=raw["file"], op=raw["op"], unit=raw["unit"],
         procedure=raw["procedure"], line=raw["line"],
         fields=tuple(raw.get("fields", ())),
+        buffered=raw.get("buffered"),
     )
 
 

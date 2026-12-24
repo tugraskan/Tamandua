@@ -130,7 +130,7 @@ def test_a_version_compared_with_itself_has_no_changes():
     assert report["writers"]["summary"]["matched_same_line"] > 20_000
     assert report["guards"]["changes"] == report["guards"]["calls"] == []
     assert any("one version compared with itself" in note for note in report["comparability"]["notes"])
-    assert report["old"]["source_commit"] and report["old"]["parser_commit"] and report["old"]["index_format"] == "10"
+    assert report["old"]["source_commit"] and report["old"]["parser_commit"] and report["old"]["index_format"] == "11"
 
 
 # ------------------------------------------------------------------ inputs

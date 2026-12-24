@@ -2,7 +2,8 @@
 
 The one-page map. Read this before anything else in `docs/`.
 
-Last updated 2026-12-23 (`swatplus-verify`, four verification pilots, no format
+Last updated 2026-12-24 (guarded internal reads, facts format 11,
+layout format 3, bundled 62.0.0 snapshot rebuilt). Previously updated 2026-12-23 (`swatplus-verify`, four verification pilots, no format
 change). Previously updated 2026-12-22 (`output_column`, a printed column traced to its
 `WRITE` item, format 10; bundled snapshot rebuilt). Earlier the same day:
 `swatplus-compare`, what changed between two versions, no format change; operators on whole records resolved to
@@ -39,7 +40,7 @@ and more accurate on SWAT+, not to be an assistant.
 | Live reload | one running process picked up a replaced facts file on its next request |
 | Frozen source navigation | **12/12**, including `aquifer.aqu` → `aqu_read` |
 | Output reader vs. independent `awk` | exact match on real Ames data |
-| Tests | real-source gate **864 pass, 0 skipped**, with `SWATPLUS_DATASELECTOR` naming a DataSelector `dist/mcp-server.js` as well (one test skips without it); **665/199** with none of them. Both measured 2026-12-23 at format 10, on the pinned tree, and include `tests/test_ant_harness.py`. The format-6 code gave 374 and 330/44 on 2026-10-13. |
+| Tests | real-source gate **866 pass, 0 skipped**, with `SWATPLUS_DATASELECTOR` naming a DataSelector `dist/mcp-server.js` as well (one test skips without it); **666 passed, 200 skipped** with none of them. Both measured 2026-12-24 at format 11, on the pinned tree, and include `tests/test_ant_harness.py`. The format-6 code gave 374 and 330/44 on 2026-10-13. |
 | | The format-6 counts exclude `tests/test_ant_harness.py`; see the httpx note below. |
 | Output rows laid out vs gfortran 12.2 | **288 of 288 agree** on 62.0.0, 335 of 335 on dev; 100 and 96 rows not compared |
 | Record operators vs gfortran 12.2 | **1,063 of 1,063 agree**, by file, statement and function |
@@ -71,6 +72,17 @@ spelling. `names.py` now resolves imports, renames, hosts and declarations first
 and says `uncertain` where they do not settle it. The counts above did not change.
 An independent recheck cleared all three findings on 23 December 2026.
 See [the verification pilots](verification_pilots_experiment.md) for the checks and limits.
+
+## Buffered plant inputs (format 11, 2026-12-24)
+
+On SWAT+ dev `b47b6ff`, `plant_parm_read.f90` reads one line at 67 and parses
+58 fields at 73. A failed parse with nonzero `bsn_cc%nam1` can retry exactly
+55 fields at 87. It inserts three values of 0.12 after field 53. A remaining
+error stops the reader at 102. The optional `buffered` object in the main
+record preserves those sites and the retry rule even with base facts alone.
+The matcher requires the ordered read, split, rebuild, retry and stop sequence.
+It does not interpret arbitrary string transformations or simulate assignments
+made after the parse. A mismatched expansion leaves the record incomplete.
 
 ## Where a printed column comes from (format 10, 2026-12-22)
 

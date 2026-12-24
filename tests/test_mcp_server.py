@@ -97,6 +97,7 @@ def test_initialize_reports_the_protocol_version() -> None:
 
 def test_bundled_snapshot_answers_the_archetype_question() -> None:
     rows = t_file_io(load_bundled_snapshot(), "aquifer.aqu")
+    assert all("buffered" not in row for row in rows)
     assert any(row["procedure"] == "aqu_read" for row in rows)
 
 
