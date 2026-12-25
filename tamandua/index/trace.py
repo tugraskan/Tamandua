@@ -121,19 +121,8 @@ def _input_rows(index: SourceIndex, target: str) -> list[dict]:
     return rows
 
 
-def trace_variable(index: SourceIndex, variable: str, *, section: str = "",
-                   offset: int = 0, limit: int = TRACE_DEFAULT_LIMIT) -> dict:
-    """Trace exact lexical paths and label any inference from an ancestor record."""
-    path = field_path(variable)
-    if path is None:
-        raise ValueError("variable must be a Fortran name or component path")
-    if section and section not in TRACE_SECTIONS:
-        raise ValueError(f"section must be one of {', '.join(TRACE_SECTIONS)}")
-    if type(offset) is not int or offset < 0 or (offset and not section):
-        raise ValueError("offset must be a nonnegative integer and requires a section when nonzero")
-    if type(limit) is not int or not 1 <= limit <= TRACE_MAX_LIMIT:
-        raise ValueError(f"limit must be an integer from 1 to {TRACE_MAX_LIMIT}")
-
+def variable_evidence(index: SourceIndex, path: str) -> dict[str, list[dict]]:
+    """Every row for one normalised path, by section, unpaged and in display order."""
     prefixes = path_prefixes(path)
     evidence: dict[str, list[dict]] = {key: [] for key in TRACE_SECTIONS}
     evidence["declarations"] = _declarations(index, path)
@@ -176,6 +165,27 @@ def trace_variable(index: SourceIndex, variable: str, *, section: str = "",
                     **row, "match": "possible_copy", "via": {"at": written["at"], "target": path,
                                                              "expression": written["expression"]},
                 })
+    for category, items in evidence.items():
+        if category != "declarations":
+            items.sort(key=lambda item: (item["at"].rsplit(":", 1)[0], item["line"],
+                                         item["target"], item.get("kind", ""), item.get("detail") or ""))
+    return evidence
+
+
+def trace_variable(index: SourceIndex, variable: str, *, section: str = "",
+                   offset: int = 0, limit: int = TRACE_DEFAULT_LIMIT) -> dict:
+    """Trace exact lexical paths and label any inference from an ancestor record."""
+    path = field_path(variable)
+    if path is None:
+        raise ValueError("variable must be a Fortran name or component path")
+    if section and section not in TRACE_SECTIONS:
+        raise ValueError(f"section must be one of {', '.join(TRACE_SECTIONS)}")
+    if type(offset) is not int or offset < 0 or (offset and not section):
+        raise ValueError("offset must be a nonnegative integer and requires a section when nonzero")
+    if type(limit) is not int or not 1 <= limit <= TRACE_MAX_LIMIT:
+        raise ValueError(f"limit must be an integer from 1 to {TRACE_MAX_LIMIT}")
+
+    evidence = variable_evidence(index, path)
 
     notes = ["Static source evidence by exact path with subscripts collapsed. Possible record sites "
              "name an ancestor of the requested field. Possible copy inputs cite an earlier READ "
@@ -197,9 +207,6 @@ def trace_variable(index: SourceIndex, variable: str, *, section: str = "",
     contexts: dict[tuple[str, int], dict] = {}
     for category in (section,) if section else TRACE_SECTIONS:
         items = evidence[category]
-        if category != "declarations":
-            items.sort(key=lambda item: (item["at"].rsplit(":", 1)[0], item["line"],
-                                         item["target"], item.get("kind", ""), item.get("detail") or ""))
         page = items[offset:offset + limit]
         counts[category] = {"total": len(items), "shown": len(page), "omitted": len(items) - len(page)}
         if offset + len(page) < len(items):

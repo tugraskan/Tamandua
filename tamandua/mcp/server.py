@@ -47,6 +47,9 @@ from tamandua.index.operator_effects import (
     LIMITS, NOT_INDEXED, call_site, describe_use, effects_json, function_effects, operators_at,
     procedure_operators,
 )
+from tamandua.index.investigate import (
+    ALL_SECTIONS, DEFAULT_LIMIT, MAX_ARGUMENT_CHARS, MAX_LIMIT, MAX_QUESTION_CHARS, TASKS, investigate_source,
+)
 from tamandua.index.output_columns import output_column
 from tamandua.index.trace import TRACE_DEFAULT_LIMIT, TRACE_MAX_LIMIT, TRACE_SECTIONS
 from tamandua.index.trace import trace_variable as t_trace_variable
@@ -806,20 +809,56 @@ TOOLS: list[tuple[str, str, dict, Callable]] = [
 ]
 
 
-def tool_specs() -> list[dict]:
-    return [{"name": n, "description": d, "inputSchema": s} for n, d, s, _ in TOOLS]
+#: Listed, callable and mentioned only when the server is started with
+#: ``--investigate``. Without the flag nothing a client sees changes.
+INVESTIGATE_TOOL: tuple[str, str, dict, Callable] = (
+    "investigate_source",
+    "Start here for a question about SWAT+ source. Routes a question, or one exact target, to "
+    "indexed lookups and returns a short reply: file:line sites grouped by routine and the "
+    "conditions around them, with total and shown counts. Covers variables, procedures and their "
+    "calls, and file I/O. For omitted rows, run a call from `next`, or pass the result's target, task "
+    "and within with a section and its next_offset. An ambiguous name returns candidates to pass "
+    "as target and task. `text_in` means the statement is quoted at the same line in that section. "
+    "In `under`, a bare @line repeats the condition quoted earlier for that routine. "
+    "Sites without text have none stored. Static evidence only. JSON in all modes.",
+    {"type": "object", "properties": {
+        "question": {"type": "string", "maxLength": MAX_QUESTION_CHARS,
+                     "description": "Question naming the variable, procedure or file, e.g. Where is "
+                                    "aqu_d%rchrg set? Give this or target."},
+        "target": {"type": "string", "maxLength": MAX_ARGUMENT_CHARS,
+                   "description": "Exact name instead of a question, e.g. aqu_d%rchrg, aqu_1d_control or aquifer.aqu"},
+        "task": {"type": "string", "enum": list(TASKS), "description": "What target is"},
+        "within": {"type": "string", "maxLength": MAX_ARGUMENT_CHARS,
+                   "description": "Only sites in this procedure. For a procedure target, the caller. For a "
+                                  "variable, also the declaring module."},
+        "section": {"type": "string", "enum": list(ALL_SECTIONS),
+                    "description": "Return only this section. Needs target and task."},
+        "offset": {"type": "integer", "minimum": 0, "default": 0, "description": "next_offset of that section"},
+        "limit": {"type": "integer", "minimum": 1, "maximum": MAX_LIMIT, "default": DEFAULT_LIMIT,
+                  "description": "Maximum sites per section"},
+    }, "additionalProperties": False},
+    investigate_source,
+)
 
 
-def dispatch(index: SourceIndex, name: str, args: dict) -> Any:
-    for tool_name, _, _, fn in TOOLS:
+def _tools(investigate: bool) -> list[tuple[str, str, dict, Callable]]:
+    return [INVESTIGATE_TOOL, *TOOLS] if investigate else TOOLS
+
+
+def tool_specs(investigate: bool = False) -> list[dict]:
+    return [{"name": n, "description": d, "inputSchema": s} for n, d, s, _ in _tools(investigate)]
+
+
+def dispatch(index: SourceIndex, name: str, args: dict, investigate: bool = False) -> Any:
+    for tool_name, _, _, fn in _tools(investigate):
         if tool_name == name:
             return fn(index, **args)
     raise ValueError(f"unknown tool: {name}")
 
 
-def accepted_arguments(name: str) -> list[str]:
+def accepted_arguments(name: str, investigate: bool = False) -> list[str]:
     """The argument names a tool takes, for a bad-call message worth reading."""
-    for tool_name, _, schema, _ in TOOLS:
+    for tool_name, _, schema, _ in _tools(investigate):
         if tool_name == name:
             return sorted((schema.get("properties") or {}).keys())
     return []
@@ -877,7 +916,7 @@ def _render_file_io_summary(payload: dict) -> str:
 
 
 def handle(index: SourceIndex, request: dict, compact: bool,
-           source_note: str | None = None) -> dict | None:
+           source_note: str | None = None, investigate: bool = False) -> dict | None:
     """Turn one JSON-RPC request into a response, or None for a notification."""
     method, rid = request.get("method"), request.get("id")
 
@@ -889,6 +928,14 @@ def handle(index: SourceIndex, request: dict, compact: bool,
             "structure checks, not proof that the source compiles; call "
             "provenance for compile-check status."
         )
+        if investigate:
+            instructions = (
+                "Start questions about SWAT+ Fortran source with investigate_source, before "
+                "shell or web search. Pass the question, or an exact name as target. Use the "
+                "calls in `next` for omitted evidence instead of searching again. The other "
+                "tools return complete results for one lookup. Scanner warnings are advisory "
+                "structure checks, not proof that the source compiles."
+            )
         if source_note:
             instructions = f"{instructions}\n\n{source_note}"
         result: dict = {
@@ -898,7 +945,7 @@ def handle(index: SourceIndex, request: dict, compact: bool,
             "instructions": instructions,
         }
     elif method == "tools/list":
-        result = {"tools": tool_specs()}
+        result = {"tools": tool_specs(investigate)}
     elif method == "tools/call":
         params = request.get("params", {})
         name = params.get("name")
@@ -909,11 +956,11 @@ def handle(index: SourceIndex, request: dict, compact: bool,
         # first try -- raised TypeError out through serve() and killed the
         # process. The client saw its tools vanish mid-session with no error.
         try:
-            payload = dispatch(index, name, args)
+            payload = dispatch(index, name, args, investigate)
         except Exception as exc:  # noqa: BLE001 -- the whole point is to not exit
             if rid is None:
                 return None
-            takes = accepted_arguments(name)
+            takes = accepted_arguments(name, investigate)
             detail = f"{type(exc).__name__}: {exc}"
             if takes:
                 detail += f". {name} accepts: {', '.join(takes)}"
@@ -922,14 +969,15 @@ def handle(index: SourceIndex, request: dict, compact: bool,
                 "error": {"code": INVALID_PARAMS, "message": detail},
             }
         file_summary = name == "file_io" and args.get("summary") is True
-        if not compact or name in {"batch", "output_column", "record_operators", "trace_variable"}:
+        if not compact or name in {"batch", "investigate_source", "output_column", "record_operators", "trace_variable"}:
             text = json.dumps(payload, separators=(",", ":"))
         elif file_summary:
             text = _render_file_io_summary(payload)
         else:
             text = render_compact(payload)
         content = [{"type": "text", "text": text}]
-        warning_rows = [] if name == "batch" else _tool_warnings(index, name, args, payload)
+        # These two carry their own advisories, inside their size limits.
+        warning_rows = [] if name in {"batch", "investigate_source"} else _tool_warnings(index, name, args, payload)
         if warning_rows:
             warning_payload = {"scanner_warnings": warning_rows}
             warning_text = (
@@ -1056,7 +1104,7 @@ class Current:
 
 
 def serve(index: SourceIndex | Current, stdin=sys.stdin, stdout=sys.stdout,
-          compact: bool = False) -> None:
+          compact: bool = False, investigate: bool = False) -> None:
     current = index if isinstance(index, Current) else Current(index)
     for line in stdin:
         line = line.strip()
@@ -1075,7 +1123,7 @@ def serve(index: SourceIndex | Current, stdin=sys.stdin, stdout=sys.stdout,
                 },
             }
         else:
-            response = handle(index, request, compact, current.source_note)
+            response = handle(index, request, compact, current.source_note, investigate)
         if response is not None:
             stdout.write(json.dumps(response) + "\n")
             stdout.flush()
@@ -1145,6 +1193,9 @@ def main(argv: list[str] | None = None) -> int:
                              "snapshot bundled with Tamandua)")
     parser.add_argument("--compact", action="store_true",
                         help="return pipe-delimited rows instead of JSON")
+    parser.add_argument("--investigate", action="store_true",
+                        help="also offer investigate_source, one short cited reply per "
+                             "question (off by default)")
     args = parser.parse_args(argv)
     current: Current
     try:
@@ -1169,7 +1220,7 @@ def main(argv: list[str] | None = None) -> int:
             current = auto_source(args.corpus)
     except IndexError_ as exc:
         parser.exit(2, f"error: {exc}\n")
-    serve(current, compact=args.compact)
+    serve(current, compact=args.compact, investigate=args.investigate)
     return 0
 
 

@@ -52,6 +52,18 @@ and more accurate on SWAT+, not to be an assistant.
 the caveats for these. Neither came across in the fork; both are in the
 archived repository (see "Where the findings are").
 
+## One short reply per question (opt-in, 2026-12-24)
+
+`swatplus-mcp --investigate` adds `investigate_source`. It routes a question or
+one exact name to the existing lookups by fixed rules, groups the sites with
+their conditions, and pages the rest. Replies stay under 8,000 bytes. Ambiguous
+and unknown names return candidates or a gap, never a choice. Without the flag
+the 21 tools, instructions and replies are unchanged, and no format changed.
+
+It is larger than one simple lookup, and paging everything costs more than an
+exhaustive call. **No model has been tested with it.** Method, sizes and limits:
+[`investigate_experiment.md`](investigate_experiment.md).
+
 ## Checking a claim against pinned source (pilots, 2026-12-23)
 
 `swatplus-verify` answers four narrow questions and quotes lines only from a
@@ -657,6 +669,7 @@ parser nor a SWAT+ checkout present.
 | `output_columns_experiment.md` | Which `WRITE` item fills a printed column, checked against gfortran and real files |
 | `version_comparison_experiment.md` | What changed between two versions, what only moved, and which dataset rows it touches |
 | `verification_pilots_experiment.md` | Whether one call, switch, parameter or pool is what someone says, at a pinned line |
+| `investigate_experiment.md` | The opt-in `investigate_source` tool: routing, limits and payload sizes |
 | `links_experiment.md` | Which column names a row of another file, from the comparisons SWAT+ makes, against the editor schema's foreign keys |
 | `ant_integration.md` | Testing local models, and whether to fold this into ANT |
 | [`launch_checklist.md`](https://github.com/tugraskan/SWATPLUS-TACI/blob/8760e3d/docs/launch_checklist.md) (archived) | Everything between "code is ready" and "someone else can install it" |
