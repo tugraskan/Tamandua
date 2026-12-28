@@ -195,6 +195,9 @@ def trace_variable(index: SourceIndex, variable: str, *, section: str = "",
         notes.append("Multiple declaration candidates share this spelling. The indexed sites are lexical matches.")
     if not index.provenance.logical_if_writers_indexed:
         notes.append("These older facts omit logical IF assignments.")
+    if not index.provenance.nested_target_writers_indexed:
+        notes.append("These older facts omit assignments with brackets inside a subscript of the target. "
+                     "Rebuild with swatplus-build.")
     if not index.reads_indexed:
         notes.append("Uses and outputs require an RHS sidecar with read facts. Assignment text may also be unavailable.")
     if index.operators is None:

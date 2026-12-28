@@ -156,6 +156,8 @@ that name -- `bmp_bac` -- and no rows at all means it is never read. The
 reads and statements are in `swatplus-rhs.json`, beside the facts. Kinds,
 limits and the recall audit: [`docs/reads_experiment.md`](docs/reads_experiment.md).
 
+Facts older than index format 12 leave out assignments with brackets inside a
+subscript of the target, such as `a(max(i,1)) = 7`; rebuild them with `swatplus-build`.
 Facts built with index format 7 or later include free-form logical IF assignments in
 `writers`, for example `if (pco%int_day <= 0) pco%int_day = 1`. The RHS sidecar
 keeps the complete logical statement and the site uses the starting source line.

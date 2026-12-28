@@ -437,18 +437,26 @@ def _another_element(assigned: _Element, record: _Element) -> bool:
         for (_, mine), (_, theirs) in zip(assigned, record))
 
 
+def _without_subscripts(text: str) -> str:
+    """Drop each bracket that stands before a ``%``: ``b(idx(i))%x`` as ``b%x``, added to the text itself."""
+    bare, previous = text, None
+    while bare != previous:
+        previous, bare = bare, re.sub(r"\([^()]*\)(?=\s*%)|(?<=\()([^()]*)\([^()]*\)", r"\1", bare)
+    return f"{text} ; {bare}"
+
+
 def _spreads(function: OperatorFunction, name: str, roots: Iterable[str]) -> bool:
     """Whether a function may put field ``name`` of ``roots`` into another field."""
     names = "|".join(map(re.escape, roots))
     if function.unsupported or not function.result or not names:
         return True
-    component = re.compile(rf"\b(?:{names})\b\s*(?:\([^()]*\)\s*)?%\s*{re.escape(name)}\b", re.IGNORECASE)
+    component = re.compile(rf"\b(?:{names})\b\s*%\s*{re.escape(name)}\b", re.IGNORECASE)
     whole = re.compile(rf"(?<!%)\b(?:{names})\b(?!\s*%)", re.IGNORECASE)
     for _, statement in function.body:
         text = _LABEL.sub("", statement)
         assigned = _assignment(text)
         path = field_path(assigned[0]) if assigned else None
-        if component.search(text) and (path or "").split("%")[:2] != [function.result.lower(), name.lower()]:
+        if component.search(_without_subscripts(text)) and (path or "").split("%")[:2] != [function.result.lower(), name.lower()]:
             return True
         read = assigned[2] if assigned else text
         if whole.search(read) and not (path == function.result.lower() and re.fullmatch(names, read, re.IGNORECASE)):
@@ -603,7 +611,7 @@ def _never_set(index: SourceIndex, record: RecordType, component: str) -> bool:
     them all, so either one means it might have been.
     """
     assert index.operators is not None
-    if not index.reads_indexed or not index.writer_statements:
+    if not index.reads_indexed or not index.writer_statements or index.provenance.writers_missing:
         return False
     name, functions = component.lower(), set(index.operators.functions)
     initial = next((item.initial for item in record.components if item.name.lower() == name), None)

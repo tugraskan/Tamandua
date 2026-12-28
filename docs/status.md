@@ -2,7 +2,9 @@
 
 The one-page map. Read this before anything else in `docs/`.
 
-Last updated 2026-12-24 (guarded internal reads, facts format 11,
+Last updated 2026-12-28 (assignments with brackets inside a subscript in `writers`,
+facts format 12, bundled 62.0.0 snapshot rebuilt; faster output tracing). Previously
+updated 2026-12-24 (guarded internal reads, facts format 11,
 layout format 3, bundled 62.0.0 snapshot rebuilt). Previously updated 2026-12-23 (`swatplus-verify`, four verification pilots, no format
 change). Previously updated 2026-12-22 (`output_column`, a printed column traced to its
 `WRITE` item, format 10; bundled snapshot rebuilt). Earlier the same day:
@@ -46,7 +48,7 @@ and more accurate on SWAT+, not to be an assistant.
 | Record operators vs gfortran 12.2 | **1,063 of 1,063 agree**, by file, statement and function |
 | Full-tree build | **5.8 s** on this runner, 734 procedures and 510 derived types (SWAT+ 62.0.0), unchanged by the parser swap |
 | Loop recovery vs the parser | **2,833 of 2,833 agree**, none invented; 19 remaining are gwflow_pond.f90, still unresolved by design |
-| Assignment targets vs the parser | **21,770 of 21,770 agree**, neither misses one the other finds |
+| Assignment targets vs the parser | its pattern misses targets with nested brackets, and labelled assignments: **70 on dev, 63 on 62.0.0**, added at build time since format 12 |
 
 `index_experiment.md` and `output_reader_experiment.md` carry the method and
 the caveats for these. Neither came across in the fork; both are in the
@@ -84,6 +86,23 @@ spelling. `names.py` now resolves imports, renames, hosts and declarations first
 and says `uncertain` where they do not settle it. The counts above did not change.
 An independent recheck cleared all three findings on 23 December 2026.
 See [the verification pilots](verification_pilots_experiment.md) for the checks and limits.
+
+## Assignments the parser's pattern misses (format 12, 2026-12-28)
+
+The pinned parser matches one level of brackets in an assignment target. So
+`gw_chan_info(channel)%cells(gw_chan_info(channel)%ncon) = ...` had no writer, and
+nothing said so. The build now reads every statement again with its own
+bracket-matching reader and adds what is missing. It added 70 writers on dev
+`b47b6ff` (23,043 to 23,113) and 63 on 62.0.0 (22,511 to 22,574). Six on each are
+labelled assignments (`10 upion1 = ...`), the rest have nested brackets. None was
+removed or listed twice, and no other section of the facts changed.
+
+**Facts of format 11 and older must be rebuilt** with `swatplus-build`, base facts
+and sidecar together. `--check` calls them stale. They still load: `writers` then
+carries a `coverage_note`, `trace_variable` a note, `swatplus-verify` an
+`old_facts` gap, and `swatplus-compare` marks writers `partial`. Output tracing
+refuses them, because a missing writer there could make a false `proven`.
+Still not in `writers`: the action of a one-line `WHERE` or `FORALL`.
 
 ## Buffered plant inputs (format 11, 2026-12-24)
 
@@ -592,13 +611,7 @@ a `declaration` on all 6,877 fields.
 
 ## Not taken up
 
-`AssignmentDoc.target` / `target_root` / `expression` make `build.py`'s
-`_ASSIGN_RE` redundant. Measured on real source: the two agree on **all 21,770
-assignments**, and neither finds a target the other misses. So switching is a
-safe refactor with no behaviour change -- and for that reason not urgent. The
-site is commented.
-
-Likewise `IOOperation.condition` gives the `if` guard wrapping an I/O statement
+`IOOperation.condition` gives the `if` guard wrapping an I/O statement
 (verified: a guarded `write` reports `if (pco%day_print == "y") then`). Nothing
 here surfaces it yet. It is not what `scope.condition_for` builds -- that one
 pins loop index variables for a debugger breakpoint -- so it would be an

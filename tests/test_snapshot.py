@@ -596,6 +596,13 @@ def test_the_bundled_snapshot_is_the_current_format():
     assert any(region.kind == "logical if" and region.line == 789 for region in regions)
 
 
+def test_the_bundled_snapshot_carries_targets_with_nested_brackets():
+    """Added in format 12, asserted on the shipped pair: `ob(icmd)%hyd_flo(ob(icmd)%day_cur,:) = ...`."""
+    index = load_snapshot(_bundled(FACTS_NAME))
+    rows = [row for row in t_writers(index, "ob%hyd_flo")["assignments"] if "day_cur" in row["expression"]]
+    assert any(row["at"].startswith("command:") for row in rows)
+
+
 def test_legacy_writer_coverage_is_explicit(index):
     index.provenance = replace(index.provenance, format_version="6")
     result = t_writers(index, "pco%int_day")

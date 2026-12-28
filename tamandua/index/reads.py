@@ -675,7 +675,7 @@ class FileFacts:
     procedure_statements: dict[int, list[LogicalStatement]]
 
 
-def file_facts(text: str, spans: Iterable[Span]) -> FileFacts:
+def file_facts(text: str | Iterable[LogicalStatement], spans: Iterable[Span]) -> FileFacts:
     """Every read and logical IF write in one file, with their statement text.
 
     A statement belongs to the innermost procedure whose lines hold it; one
@@ -684,12 +684,14 @@ def file_facts(text: str, spans: Iterable[Span]) -> FileFacts:
 
     The statement text is keyed by ``procedure:line``; several statements on
     one line share the key and are joined with ``; ``, as written.
+
+    ``text`` may also be its statements, already read.
     """
     ordered = sorted(spans, key=lambda span: (span.start, -span.end))
     owned: list[tuple[int, str, Span]] = []
     arrays: dict[int, set[str]] = {}
     facts = FileFacts([], {}, [], {})
-    for item in logical_statement_spans(text):
+    for item in logical_statement_spans(text) if isinstance(text, str) else text:
         line, statement = item.line, item.text
         owner = None
         for span in ordered:

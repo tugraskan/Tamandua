@@ -14,6 +14,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import re
 from pathlib import Path
 
 import pytest
@@ -668,3 +669,11 @@ def test_the_offline_report_writes_both_forms(tmp_path, capsys):
         "accumulate", "average", "output", "output", "reset", "allocate"]
     with pytest.raises(SystemExit):
         main(["--function", "nope"])
+
+
+@pytest.mark.parametrize("text, found", [
+    ("x = one(near(i))%loss", True), ("x = one(a(b(1)))%loss", True), ("x = one%loss", True), ("x = one(i)%loss", True),
+    ("x = max(one(f(2, 3))%loss, 0.)", True), ("x = one(near(i))%gain", False), ("x = one(loss(i))", False)])
+def test_a_field_is_seen_behind_nested_subscripts(text, found):
+    from tamandua.index.operator_effects import _without_subscripts
+    assert bool(re.search(r"\bone%loss\b", _without_subscripts(text))) is found

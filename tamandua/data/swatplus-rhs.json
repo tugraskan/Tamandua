@@ -27232,6 +27232,11 @@
     "line": 411,
     "procedure": "hyd_connect",
     "raw": "dfn_sum = 0"
+   },
+   {
+    "line": 461,
+    "procedure": "hyd_connect",
+    "raw": "dfn_sum(ob(i)%obj_subs(k)) = dfn_sum(ob(i)%obj_subs(k)) + 1"
    }
   ],
   "dhi": [
@@ -33573,6 +33578,34 @@
     "raw": "gw_canl_div_info(ic)%width = canal(ic)%w"
    }
   ],
+  "gw_canl_info%cells": [
+   {
+    "line": 1348,
+    "procedure": "gwflow_read",
+    "raw": "gw_canl_info(canal_id)%cells(gw_canl_info(canal_id)%ncon) = cell_num"
+   }
+  ],
+  "gw_canl_info%elev": [
+   {
+    "line": 1350,
+    "procedure": "gwflow_read",
+    "raw": "gw_canl_info(canal_id)%elev(gw_canl_info(canal_id)%ncon) = stage"
+   }
+  ],
+  "gw_canl_info%hydc": [
+   {
+    "line": 1351,
+    "procedure": "gwflow_read",
+    "raw": "gw_canl_info(canal_id)%hydc(gw_canl_info(canal_id)%ncon) = canal(canal_id)%sat_con"
+   }
+  ],
+  "gw_canl_info%leng": [
+   {
+    "line": 1349,
+    "procedure": "gwflow_read",
+    "raw": "gw_canl_info(canal_id)%leng(gw_canl_info(canal_id)%ncon) = length"
+   }
+  ],
   "gw_canl_info%ncon": [
    {
     "line": 1270,
@@ -33658,6 +33691,11 @@
     "line": 2262,
     "procedure": "gwflow_read",
     "raw": "gw_cell_chan_flag = 0"
+   },
+   {
+    "line": 2264,
+    "procedure": "gwflow_read",
+    "raw": "gw_cell_chan_flag(gw_chan_cell(i)) = 1"
    }
   ],
   "gw_cell_chan_time": [
@@ -33750,11 +33788,44 @@
     "raw": "gw_chan_id(k) = cell_id"
    }
   ],
+  "gw_chan_info%cells": [
+   {
+    "line": 802,
+    "procedure": "gwflow_read",
+    "raw": "gw_chan_info(channel)%cells(gw_chan_info(channel)%ncon) = gw_chan_cell(i)"
+   }
+  ],
+  "gw_chan_info%dpzn": [
+   {
+    "line": 808,
+    "procedure": "gwflow_read",
+    "raw": "gw_chan_info(channel)%dpzn(gw_chan_info(channel)%ncon) = gw_chan_dpzn(i)"
+   }
+  ],
+  "gw_chan_info%elev": [
+   {
+    "line": 804,
+    "procedure": "gwflow_read",
+    "raw": "gw_chan_info(channel)%elev(gw_chan_info(channel)%ncon) = gw_chan_elev(i)"
+   }
+  ],
   "gw_chan_info%hydc": [
    {
     "line": 1094,
     "procedure": "cal_parm_select",
     "raw": "gw_chan_info(ielem)%hydc(icell) = chg_par(gw_chan_info(ielem)%hydc(icell), chg_typ, chg_val, absmin, absmax)"
+   },
+   {
+    "line": 805,
+    "procedure": "gwflow_read",
+    "raw": "gw_chan_info(channel)%hydc(gw_chan_info(channel)%ncon) = gw_chan_K(i)"
+   }
+  ],
+  "gw_chan_info%leng": [
+   {
+    "line": 803,
+    "procedure": "gwflow_read",
+    "raw": "gw_chan_info(channel)%leng(gw_chan_info(channel)%ncon) = gw_chan_len(i)"
    }
   ],
   "gw_chan_info%ncon": [
@@ -33779,6 +33850,11 @@
     "line": 1101,
     "procedure": "cal_parm_select",
     "raw": "gw_chan_info(ielem)%thck(icell) = chg_par(gw_chan_info(ielem)%thck(icell), chg_typ, chg_val, absmin, absmax)"
+   },
+   {
+    "line": 806,
+    "procedure": "gwflow_read",
+    "raw": "gw_chan_info(channel)%thck(gw_chan_info(channel)%ncon) = gw_chan_thick(i)"
    }
   ],
   "gw_chan_k": [
@@ -33947,6 +34023,39 @@
     "line": 1087,
     "procedure": "cal_parm_select",
     "raw": "gw_fp_K(ielem) = chg_par(gw_fp_K(ielem), chg_typ, chg_val, absmin, absmax)"
+   }
+  ],
+  "gw_fpln_info%area": [
+   {
+    "line": 1195,
+    "procedure": "gwflow_read",
+    "raw": "gw_fpln_info(channel)%area(gw_fpln_info(channel)%ncon) = gw_fp_area(i)"
+   }
+  ],
+  "gw_fpln_info%cells": [
+   {
+    "line": 1193,
+    "procedure": "gwflow_read",
+    "raw": "gw_fpln_info(channel)%cells(gw_fpln_info(channel)%ncon) = gw_fp_cellid(i)"
+   }
+  ],
+  "gw_fpln_info%hydc": [
+   {
+    "line": 1194,
+    "procedure": "gwflow_read",
+    "raw": "gw_fpln_info(channel)%hydc(gw_fpln_info(channel)%ncon) = gw_fp_K(i)"
+   }
+  ],
+  "gw_fpln_info%mtch": [
+   {
+    "line": 1196,
+    "procedure": "gwflow_read",
+    "raw": "gw_fpln_info(channel)%mtch(gw_fpln_info(channel)%ncon) = 0"
+   },
+   {
+    "line": 1199,
+    "procedure": "gwflow_read",
+    "raw": "gw_fpln_info(channel)%mtch(gw_fpln_info(channel)%ncon) = k"
    }
   ],
   "gw_fpln_info%ncon": [
@@ -37710,6 +37819,20 @@
     "raw": "gw_pond_info(icell)%bed_k = chg_par(gw_pond_info(icell)%bed_k, chg_typ, chg_val, absmin, absmax)"
    }
   ],
+  "gw_pond_info%cells": [
+   {
+    "line": 1982,
+    "procedure": "gwflow_read",
+    "raw": "gw_pond_info(i)%cells(gw_pond_info(i)%ncell) = cell_num"
+   }
+  ],
+  "gw_pond_info%conn_area": [
+   {
+    "line": 1983,
+    "procedure": "gwflow_read",
+    "raw": "gw_pond_info(i)%conn_area(gw_pond_info(i)%ncell) = dum4"
+   }
+  ],
   "gw_pond_info%div": [
    {
     "line": 60,
@@ -38013,6 +38136,27 @@
     "raw": "gw_rechsol(k,s) = ((1.-gw_delay(k))*gwflow_percsol(k,s)) + (gw_delay(k)*recharge_sol)"
    }
   ],
+  "gw_resv_info%cells": [
+   {
+    "line": 1129,
+    "procedure": "gwflow_read",
+    "raw": "gw_resv_info(res_id)%cells(gw_resv_info(res_id)%ncon) = res_cell"
+   }
+  ],
+  "gw_resv_info%elev": [
+   {
+    "line": 1130,
+    "procedure": "gwflow_read",
+    "raw": "gw_resv_info(res_id)%elev(gw_resv_info(res_id)%ncon) = gw_state(res_cell)%elev"
+   }
+  ],
+  "gw_resv_info%hydc": [
+   {
+    "line": 1131,
+    "procedure": "gwflow_read",
+    "raw": "gw_resv_info(res_id)%hydc(gw_resv_info(res_id)%ncon) = res_K"
+   }
+  ],
   "gw_resv_info%ncon": [
    {
     "line": 1104,
@@ -38030,11 +38174,25 @@
     "raw": "gw_resv_info(res_id)%ncon = gw_resv_info(res_id)%ncon + 1"
    }
   ],
+  "gw_resv_info%thck": [
+   {
+    "line": 1132,
+    "procedure": "gwflow_read",
+    "raw": "gw_resv_info(res_id)%thck(gw_resv_info(res_id)%ncon) = res_thick"
+   }
+  ],
   "gw_salt_in": [
    {
     "line": 125,
     "procedure": "sd_channel_control3",
     "raw": "gw_salt_in = aq_ch(iaq)%ch(iaq_ch)%flo_fr * aq_chcs(iaq)%hd(1)%salt(isalt)"
+   }
+  ],
+  "gw_satx_info%cells": [
+   {
+    "line": 864,
+    "procedure": "gwflow_read",
+    "raw": "gw_satx_info(channel)%cells(gw_satx_info(channel)%ncon) = i"
    }
   ],
   "gw_satx_info%ncon": [
@@ -38326,6 +38484,13 @@
     "raw": "gw_state(cell_id)%stor = gw_state(cell_id)%stor + cell_seep"
    }
   ],
+  "gw_state%tile": [
+   {
+    "line": 1047,
+    "procedure": "gwflow_read",
+    "raw": "gw_state(cell_id_usg(i,j))%tile = grid_int(i,j)"
+   }
+  ],
   "gw_state%vaft": [
    {
     "line": 724,
@@ -38415,6 +38580,13 @@
     "line": 1081,
     "procedure": "gwflow_read",
     "raw": "gw_tile_flag = 0."
+   }
+  ],
+  "gw_tile_info%cells": [
+   {
+    "line": 1075,
+    "procedure": "gwflow_read",
+    "raw": "gw_tile_info(channel)%cells(gw_tile_info(channel)%ncon) = i"
    }
   ],
   "gw_tile_info%ncon": [
@@ -39131,6 +39303,16 @@
     "line": 1795,
     "procedure": "gwflow_read",
     "raw": "gwsol_chem(i)%bed_flag = 0"
+   },
+   {
+    "line": 1809,
+    "procedure": "gwflow_read",
+    "raw": "gwsol_chem(cell_id_usg(i,j))%bed_flag = 1"
+   },
+   {
+    "line": 1814,
+    "procedure": "gwflow_read",
+    "raw": "gwsol_chem(cell_id_usg(i,j))%bed_flag = 0"
    }
   ],
   "gwsol_chem%bed_no3a": [
@@ -39148,6 +39330,16 @@
     "line": 1798,
     "procedure": "gwflow_read",
     "raw": "gwsol_chem(i)%bed_no3a = 0."
+   },
+   {
+    "line": 1812,
+    "procedure": "gwflow_read",
+    "raw": "gwsol_chem(cell_id_usg(i,j))%bed_no3a = rct_shale(grid_int(i,j),3)"
+   },
+   {
+    "line": 1817,
+    "procedure": "gwflow_read",
+    "raw": "gwsol_chem(cell_id_usg(i,j))%bed_no3a = 0."
    }
   ],
   "gwsol_chem%bed_o2a": [
@@ -39165,6 +39357,16 @@
     "line": 1797,
     "procedure": "gwflow_read",
     "raw": "gwsol_chem(i)%bed_o2a = 0."
+   },
+   {
+    "line": 1811,
+    "procedure": "gwflow_read",
+    "raw": "gwsol_chem(cell_id_usg(i,j))%bed_o2a = rct_shale(grid_int(i,j),2)"
+   },
+   {
+    "line": 1816,
+    "procedure": "gwflow_read",
+    "raw": "gwsol_chem(cell_id_usg(i,j))%bed_o2a = 0."
    }
   ],
   "gwsol_chem%bed_sse": [
@@ -39177,6 +39379,16 @@
     "line": 1796,
     "procedure": "gwflow_read",
     "raw": "gwsol_chem(i)%bed_sse = 0."
+   },
+   {
+    "line": 1810,
+    "procedure": "gwflow_read",
+    "raw": "gwsol_chem(cell_id_usg(i,j))%bed_sse = rct_shale(grid_int(i,j),1)"
+   },
+   {
+    "line": 1815,
+    "procedure": "gwflow_read",
+    "raw": "gwsol_chem(cell_id_usg(i,j))%bed_sse = 0."
    }
   ],
   "gwsol_chem%ino3": [
@@ -39189,6 +39401,11 @@
     "line": 1710,
     "procedure": "gwflow_read",
     "raw": "gwsol_chem(i)%ino3 = rct(1,cell_int(i))"
+   },
+   {
+    "line": 1725,
+    "procedure": "gwflow_read",
+    "raw": "gwsol_chem(cell_id_usg(i,j))%ino3 = rct(1,grid_int(i,j))"
    }
   ],
   "gwsol_chem%kd_boron": [
@@ -39201,6 +39418,11 @@
     "line": 1714,
     "procedure": "gwflow_read",
     "raw": "gwsol_chem(i)%kd_boron = rct(6,cell_int(i))"
+   },
+   {
+    "line": 1729,
+    "procedure": "gwflow_read",
+    "raw": "gwsol_chem(cell_id_usg(i,j))%kd_boron = rct(6,grid_int(i,j))"
    }
   ],
   "gwsol_chem%kd_seo3": [
@@ -39213,6 +39435,11 @@
     "line": 1713,
     "procedure": "gwflow_read",
     "raw": "gwsol_chem(i)%kd_seo3 = rct(5,cell_int(i))"
+   },
+   {
+    "line": 1728,
+    "procedure": "gwflow_read",
+    "raw": "gwsol_chem(cell_id_usg(i,j))%kd_seo3 = rct(5,grid_int(i,j))"
    }
   ],
   "gwsol_chem%kd_seo4": [
@@ -39225,6 +39452,11 @@
     "line": 1712,
     "procedure": "gwflow_read",
     "raw": "gwsol_chem(i)%kd_seo4 = rct(4,cell_int(i))"
+   },
+   {
+    "line": 1727,
+    "procedure": "gwflow_read",
+    "raw": "gwsol_chem(cell_id_usg(i,j))%kd_seo4 = rct(4,grid_int(i,j))"
    }
   ],
   "gwsol_chem%kseo3": [
@@ -39232,6 +39464,11 @@
     "line": 1716,
     "procedure": "gwflow_read",
     "raw": "gwsol_chem(i)%kseo3 = rct(10,cell_int(i))"
+   },
+   {
+    "line": 1731,
+    "procedure": "gwflow_read",
+    "raw": "gwsol_chem(cell_id_usg(i,j))%kseo3 = rct(10,grid_int(i,j))"
    }
   ],
   "gwsol_chem%kseo4": [
@@ -39244,6 +39481,11 @@
     "line": 1715,
     "procedure": "gwflow_read",
     "raw": "gwsol_chem(i)%kseo4 = rct(8,cell_int(i))"
+   },
+   {
+    "line": 1730,
+    "procedure": "gwflow_read",
+    "raw": "gwsol_chem(cell_id_usg(i,j))%kseo4 = rct(8,grid_int(i,j))"
    }
   ],
   "gwsol_chem%nshale": [
@@ -39263,6 +39505,11 @@
     "line": 1711,
     "procedure": "gwflow_read",
     "raw": "gwsol_chem(i)%oxyg = rct(3,cell_int(i))"
+   },
+   {
+    "line": 1726,
+    "procedure": "gwflow_read",
+    "raw": "gwsol_chem(cell_id_usg(i,j))%oxyg = rct(3,grid_int(i,j))"
    }
   ],
   "gwsol_chem%shale": [
@@ -39275,6 +39522,16 @@
     "line": 1755,
     "procedure": "gwflow_read",
     "raw": "gwsol_chem(i)%shale(n) = 0"
+   },
+   {
+    "line": 1769,
+    "procedure": "gwflow_read",
+    "raw": "gwsol_chem(cell_id_usg(i,j))%shale(n) = 1"
+   },
+   {
+    "line": 1774,
+    "procedure": "gwflow_read",
+    "raw": "gwsol_chem(cell_id_usg(i,j))%shale(n) = 0"
    }
   ],
   "gwsol_chem%shale_no3a": [
@@ -39287,6 +39544,16 @@
     "line": 1758,
     "procedure": "gwflow_read",
     "raw": "gwsol_chem(i)%shale_no3a(n) = 0."
+   },
+   {
+    "line": 1772,
+    "procedure": "gwflow_read",
+    "raw": "gwsol_chem(cell_id_usg(i,j))%shale_no3a(n) = rct_shale(n,3)"
+   },
+   {
+    "line": 1777,
+    "procedure": "gwflow_read",
+    "raw": "gwsol_chem(cell_id_usg(i,j))%shale_no3a(n) = 0."
    }
   ],
   "gwsol_chem%shale_o2a": [
@@ -39299,6 +39566,16 @@
     "line": 1757,
     "procedure": "gwflow_read",
     "raw": "gwsol_chem(i)%shale_o2a(n) = 0."
+   },
+   {
+    "line": 1771,
+    "procedure": "gwflow_read",
+    "raw": "gwsol_chem(cell_id_usg(i,j))%shale_o2a(n) = rct_shale(n,2)"
+   },
+   {
+    "line": 1776,
+    "procedure": "gwflow_read",
+    "raw": "gwsol_chem(cell_id_usg(i,j))%shale_o2a(n) = 0."
    }
   ],
   "gwsol_chem%shale_sseratio": [
@@ -39311,6 +39588,16 @@
     "line": 1756,
     "procedure": "gwflow_read",
     "raw": "gwsol_chem(i)%shale_sseratio(n) = 0."
+   },
+   {
+    "line": 1770,
+    "procedure": "gwflow_read",
+    "raw": "gwsol_chem(cell_id_usg(i,j))%shale_sseratio(n) = rct_shale(n,1)"
+   },
+   {
+    "line": 1775,
+    "procedure": "gwflow_read",
+    "raw": "gwsol_chem(cell_id_usg(i,j))%shale_sseratio(n) = 0."
    }
   ],
   "gwsol_cons": [
@@ -52624,6 +52911,11 @@
     "line": 2133,
     "procedure": "gwflow_read",
     "raw": "hru_num_cells = 0"
+   },
+   {
+    "line": 2158,
+    "procedure": "gwflow_read",
+    "raw": "10      hru_num_cells(k) = cell_count"
    }
   ],
   "hru_pump": [
@@ -71434,9 +71726,19 @@
     "raw": "lsu_num_cells = 0"
    },
    {
+    "line": 2059,
+    "procedure": "gwflow_read",
+    "raw": "26      lsu_num_cells(k) = cell_count"
+   },
+   {
     "line": 2076,
     "procedure": "gwflow_read",
     "raw": "lsu_num_cells = 0"
+   },
+   {
+    "line": 2097,
+    "procedure": "gwflow_read",
+    "raw": "25      lsu_num_cells(k) = cell_count"
    }
   ],
   "lsu_out%num": [
@@ -77730,6 +78032,11 @@
     "raw": "ob(icmd)%hyd_flo(1,irtstep) = ob(icmd)%hyd_flo(1,irtstep) + outflo"
    },
    {
+    "line": 339,
+    "procedure": "command",
+    "raw": "ob(icmd)%hyd_flo(ob(icmd)%day_cur,:) = recall(irec)%hyd_flo(ts1:ts2,time%yrs)"
+   },
+   {
     "line": 197,
     "procedure": "hru_hyds",
     "raw": "ob(icmd)%hyd_flo(day_cur,:) = ob(icmd)%hyd_flo(day_cur,:) + hhsurfq(j,:) * cnv_m3 / time%dtm * 60."
@@ -78089,6 +78396,13 @@
     "line": 398,
     "procedure": "hyd_connect",
     "raw": "ob(i)%rcvob_inhyd(ii) = jj"
+   }
+  ],
+  "ob%ru": [
+   {
+    "line": 186,
+    "procedure": "ru_read_elements",
+    "raw": "ob(iob)%ru(ielem_ru(ie)) = iru"
    }
   ],
   "ob%ru_tot": [
@@ -92134,6 +92448,16 @@
   ],
   "res_ob%d_mon_past": [
    {
+    "line": 118,
+    "procedure": "res_control",
+    "raw": "res_ob(jres)%d_mon_past(1:12*(res_ob(jres)%N_memory)-1)     = res_ob(jres)%d_mon_past(2:12*(res_ob(jres)%N_memory))"
+   },
+   {
+    "line": 119,
+    "procedure": "res_control",
+    "raw": "res_ob(jres)%d_mon_past(12*(res_ob(jres)%N_memory))         = sum(res_ob(jres)%daily_demand_array) / real(size(res_ob(jres)%daily_demand_array), kind=8)"
+   },
+   {
     "line": 51,
     "procedure": "res_initial",
     "raw": "res_ob(ires)%d_mon_past           = 0.0"
@@ -92210,6 +92534,16 @@
    }
   ],
   "res_ob%i_mon_past": [
+   {
+    "line": 114,
+    "procedure": "res_control",
+    "raw": "res_ob(jres)%I_mon_past(1:12*(res_ob(jres)%N_memory)-1)     = res_ob(jres)%I_mon_past(2:12*(res_ob(jres)%N_memory))"
+   },
+   {
+    "line": 115,
+    "procedure": "res_control",
+    "raw": "res_ob(jres)%I_mon_past(12*(res_ob(jres)%N_memory))         = sum(res_ob(jres)%daily_inflow_array) / real(size(res_ob(jres)%daily_inflow_array), kind=8)"
+   },
    {
     "line": 43,
     "procedure": "res_initial",
@@ -104528,6 +104862,11 @@
     "line": 57,
     "procedure": "swr_percmacro",
     "raw": "soil(j)%ly(ly)%prk = soil(j)%ly(ly)%prk + sepcrk"
+   },
+   {
+    "line": 75,
+    "procedure": "swr_percmacro",
+    "raw": "soil(j)%ly(soil(j)%nly)%prk = soil(j)%ly(soil(j)%nly)%prk + sepcrk"
    },
    {
     "line": 127,
@@ -118920,14 +119259,29 @@
   ],
   "upion1": [
    {
+    "line": 190,
+    "procedure": "salt_chem_aqu",
+    "raw": "20      upion1 = Sul_Conc(salt_c4)"
+   },
+   {
     "line": 202,
     "procedure": "salt_chem_aqu",
     "raw": "upion1 = Sul_Conc(salt_c4)*(96.06*1000.0)"
    },
    {
+    "line": 263,
+    "procedure": "salt_chem_hru",
+    "raw": "10        upion1 = Sul_Conc(salt_c4)"
+   },
+   {
     "line": 275,
     "procedure": "salt_chem_hru",
     "raw": "upion1 = Sul_Conc(salt_c4)*(96.06*1000.0)"
+   },
+   {
+    "line": 170,
+    "procedure": "salt_chem_soil_single",
+    "raw": "10    upion1 = Sul_Conc(salt_c4)"
    }
   ],
   "upion2": [
@@ -125169,6 +125523,11 @@
     "line": 56,
     "procedure": "cli_staread",
     "raw": "wst(iwst)%tlag = (wgn(iwgn)%tmpmn(1) + wgn(iwgn)%tmpstdmx(1)) / 2."
+   },
+   {
+    "line": 230,
+    "procedure": "climate_control",
+    "raw": "wst(iwst)%tlag(wst(iwst)%tlag_mne) = wst(iwst)%weat%tave"
    }
   ],
   "wst%tlag_mne": [
@@ -127480,7 +127839,7 @@
    }
   ]
  },
- "index_format": "11",
+ "index_format": "12",
  "parser_commit": "110c2a24fd584b181e15cec8e3eeb9233c0945ad",
  "reads": {
   "a": [

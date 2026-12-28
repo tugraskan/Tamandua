@@ -33,7 +33,10 @@ from tamandua.index.diagnostics import ScannerWarning, scan_source_warnings
 from tamandua.index.operators import OperatorFacts, OperatorUse, operator_facts
 from tamandua.index.output_formats import OutputFacts, file_formats
 from tamandua.index.programs import program_scanner
-from tamandua.index.reads import Read, Scope, Span, file_facts, logical_statements
+from tamandua.index.reads import (
+    _LABEL, LogicalStatement, Read, Scope, Span, _assignment, _assignment_target, _designator, file_facts,
+    logical_statement_spans, logical_statements,
+)
 from tamandua.index.scope import LoopScope, condition_for, loop_ranges
 
 #: Bumped when the extracted fields change shape, so a stale index is
@@ -57,18 +60,12 @@ from tamandua.index.scope import LoopScope, condition_for, loop_ranges
 #: Format 10 adds ``output``: the format each ``write`` prints with, and the
 #: unit numbers and type names that stand for more than one thing.
 #: Format 11 connects a buffered record to its guarded internal retry.
+#: Format 12 adds the assignments the scanner's pattern does not match, chiefly
+#: those with brackets inside a subscript of the target, to ``writers`` and
+#: ``copies``. The shape is unchanged; older facts miss those writers silently.
 LOGICAL_IF_WRITER_FORMAT = 7
-INDEX_FORMAT_VERSION = "11"
-
-# Assignment targets: `name`, `name(i)`, `name%comp`, `a%b(i)%c = ...`.
-# The negative lookahead keeps `==` comparisons out.
-# The parser pinned on 2026-09-15 reports `target`, `target_root` and
-# `expression` on each assignment, which makes re-deriving the target from
-# `raw` here redundant. Measured against SWAT+ 62.0.0: both agree on all
-# 21,770 assignments, and neither finds a target the other misses. So this is
-# a safe refactor with no behaviour change -- and, being no behaviour change,
-# not urgent. Left as is deliberately.
-_ASSIGN_RE = re.compile(r"^\s*([A-Za-z_]\w*(?:\s*%\s*\w+|\s*\([^=]*?\))*)\s*=(?!=)")
+NESTED_TARGET_WRITER_FORMAT = 12
+INDEX_FORMAT_VERSION = "12"
 
 #: Array subscripts carry no identity -- `aqu_d(iaq)` and `aqu_d(3)` are the
 #: same variable -- so they are stripped, leaving the `%`-separated field path.
@@ -169,6 +166,22 @@ class Provenance:
             return int(self.format_version) >= LOGICAL_IF_WRITER_FORMAT
         except (TypeError, ValueError):
             return False
+
+    @property
+    def nested_target_writers_indexed(self) -> bool:
+        """Whether an assignment such as ``a(max(i, 1)) = 7`` is in ``writers``."""
+        try:
+            return int(self.format_version) >= NESTED_TARGET_WRITER_FORMAT
+        except (TypeError, ValueError):
+            return False
+
+    @property
+    def writers_missing(self) -> str | None:
+        """The assignments these facts leave out, in words; ``None`` when they are current."""
+        if self.nested_target_writers_indexed:
+            return None
+        nested = "assignments with brackets inside a subscript of the target, such as a(max(i,1)) = 7"
+        return nested if self.logical_if_writers_indexed else f"logical IF assignments, and {nested}"
 
     def as_lines(self) -> list[str]:
         return [
@@ -1840,14 +1853,87 @@ def _read_scopes(project: Any) -> dict[str, Scope]:
     return scopes
 
 
+#: Sources where a leading digit can be a continuation mark, not a statement label.
+_FIXED_FORM = {".f", ".for", ".ftn", ".f77"}
+
+
+@dataclass(frozen=True)
+class _SourceAssignment:
+    """An assignment read from the source text, with the scanner's field names."""
+
+    kind: str
+    raw: str
+    location: Any
+    target: str
+    expression: str
+
+
+def _complete_assignments(project: Any, files: dict[str, Path]) -> dict[str, list[LogicalStatement]]:
+    """Give each procedure the assignments the scanner's pattern does not match.
+
+    That pattern allows one level of brackets in a target and no space before
+    one, so ``a(max(i, 1)) = 7`` and ``ob(i)%flo(ob(i)%day, :) = 0.`` never
+    became writers. Every statement is read again here with the bracket-matching
+    reader the rest of the index uses. Where it finds more assignments to a path
+    on a line than the scanner did, its own are used for that line and path, so
+    nothing is listed twice. An assignment behind a one-line ``if`` is left to
+    :func:`_add_source_statements`.
+
+    Returns the statements of each file, by relative path, to be used again.
+    """
+    owners: dict[str, list[Any]] = defaultdict(list)
+    for proc in project.procedures:
+        owners[proc.location.path.replace("\\", "/")].append(proc)
+    read: dict[str, list[LogicalStatement]] = {}
+    for relative, procedures in owners.items():
+        path = files.get(relative)
+        if path is None:
+            continue
+        read[relative] = logical_statement_spans(path.read_text(encoding="utf-8", errors="replace"))
+        fixed = path.suffix.lower() in _FIXED_FORM
+        found: dict[int, dict[tuple[int, str], list[_SourceAssignment]]] = defaultdict(lambda: defaultdict(list))
+        for item in read[relative]:
+            if "=" not in item.text:
+                continue
+            text = item.text if fixed else _LABEL.sub("", item.text)
+            assigned = _assignment(text)
+            if assigned is None or not assigned[2]:
+                continue
+            # The innermost procedure around the line; its header is not one of its statements.
+            owner = max((proc for proc in procedures if proc.location.line <= item.line
+                         <= (proc.location.end_line or proc.location.line)),
+                        key=lambda proc: proc.location.line, default=None)
+            if owner is None or owner.location.line == item.line:
+                continue
+            target, operator, expression = assigned
+            found[id(owner)][item.line, _designator(target, 0).path].append(_SourceAssignment(
+                "pointer_association" if operator == "=>" else "assignment", item.text,
+                type(owner.location)(owner.location.path, item.line,
+                                     item.end_line if item.end_line != item.line else None),
+                target, expression))
+        for proc in procedures:
+            known: dict[tuple[int, str], int] = defaultdict(int)
+            for step in proc.assignments:
+                known[step.location.line, _assignment_target(step.raw.strip()) or ""] += 1
+            more = {key: items for key, items in found[id(proc)].items() if len(items) > known[key]}
+            if more:
+                kept = [step for step in proc.assignments
+                        if (step.location.line, _assignment_target(step.raw.strip()) or "") not in more]
+                proc.assignments = sorted([*kept, *(item for items in more.values() for item in items)],
+                                          key=lambda step: step.location.line)
+    return read
+
+
 def _add_source_statements(
     index: SourceIndex,
     project: Any,
     files: dict[str, Path],
+    read: dict[str, list[LogicalStatement]] | None = None,
 ) -> None:
     """Index reads, logical IF writes and lexical control context.
 
-    ``files`` maps each scanned file's relative path to the file. An
+    ``files`` maps each scanned file's relative path to the file, and ``read``
+    to its statements where :func:`_complete_assignments` has read them. An
     ``output`` read names the file written where the build resolved one.
     """
     scopes = _read_scopes(project)
@@ -1873,8 +1959,10 @@ def _add_source_statements(
         path = files.get(relative)
         if path is None:
             continue
-        text = path.read_text(encoding="utf-8", errors="replace")
-        facts = file_facts(text, file_spans)
+        items = (read or {}).get(relative)
+        if items is None:
+            items = logical_statement_spans(path.read_text(encoding="utf-8", errors="replace"))
+        facts = file_facts(items, file_spans)
         for span in file_spans:
             selected = index.procedure(span.procedure)
             if (selected is None or selected.path.replace("\\", "/") != relative
@@ -1899,7 +1987,7 @@ def _add_source_statements(
             if index.output is not None:
                 index.output.formats.update(file_formats(span.procedure, statements))
             context = procedure_context(span.start, span.end, statements)
-            if path.suffix.lower() in {".f", ".for", ".ftn", ".f77"} or span.start == span.end:
+            if path.suffix.lower() in _FIXED_FORM or span.start == span.end:
                 context.unresolved = ContextNote(span.start, span.end,
                                                  "Free-form procedure boundaries are unavailable")
                 context.regions.clear()
@@ -1969,6 +2057,7 @@ def build_source_index(
         # so nested source layouts remain unambiguous when they occur.
         ranges_by_file.setdefault(path.name, ranges)
     project = analyze_project(scanner.scan())
+    statements_by_file = _complete_assignments(project, files_by_relative)
     units = output_unit_filenames(source_dir)
     inputs = input_filenames(project)
     # Every call statement, by the routine it calls: what argument_filenames
@@ -2142,10 +2231,7 @@ def build_source_index(
                     index.io_by_unit[unit].append(use)
 
         for step in proc.assignments:
-            match = _ASSIGN_RE.match(step.raw)
-            if not match:
-                continue
-            path = field_path(match.group(1))
+            path = _assignment_target(_LABEL.sub("", step.raw.strip()))
             if path:
                 index.writers[path].append(f"{proc.name}:{step.location.line}")
                 # Every target, plain variables and arrays included: the
@@ -2195,6 +2281,6 @@ def build_source_index(
 
     _add_call_comparisons(index, project, call_statements, scopes)
     _add_copies(index, project, scopes)
-    _add_source_statements(index, project, files_by_relative)
+    _add_source_statements(index, project, files_by_relative, statements_by_file)
     index.operators = operator_facts(project, files_by_relative)
     return index
