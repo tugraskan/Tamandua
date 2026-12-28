@@ -20,6 +20,10 @@ Two deliveries over one implementation:
 `tamandua/output/reader.py` answers the one thing no index can: what
 a run's numbers actually did.
 
+`tamandua/index/investigate.py` is `investigate_source`, a 22nd tool offered only
+with `swatplus-mcp --investigate`. It routes one question to the lookups above by
+fixed rules, within a byte limit. A name it cannot settle returns candidates.
+
 `tamandua/index/reads.py` is the reverse of `writers`: every statement that
 reads a variable, with the kind of read (`uses`). The main program lives in
 `main.f90.in`, a CMake template; `tamandua/index/programs.py` gets it scanned

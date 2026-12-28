@@ -89,6 +89,23 @@ returns an error with a way to retry, and the remaining items still run.
 `output_column`, `read_output`, `trace_variable` and nested `batch` calls are unavailable in a
 batch.
 
+**One short reply per question (opt-in).** Start the server with `--investigate`
+to add `investigate_source`. Pass a question that names a variable, procedure or
+file, or one exact `target`:
+
+```json
+{"question": "Where is aqu_d%rchrg set?"}
+{"target": "aqu_d%rchrg", "task": "variable", "section": "uses", "offset": 6}
+```
+
+It returns `file:line` sites grouped with their surrounding conditions, total and
+shown counts, and the calls that return what it left out. A reply is at most 8,000
+bytes. Ambiguous names return candidates instead of a choice. It is larger than a
+single `callers` or `writers` call, so use those for a simple or complete list.
+Remove the flag to switch it off. The other tools do not change either way. No
+model has been tested with it yet. Interface, sizes and limits:
+[`docs/investigate_experiment.md`](docs/investigate_experiment.md).
+
 **Input-file layouts.** What SWAT+ reads from each input file, column by
 column, in read order -- derived from the facts, with every column citing its
 declaration and every record the statement that reads it:
@@ -263,6 +280,7 @@ tamandua/
 │   ├── scope.py       #   loop nesting, for conditional breakpoints
 │   ├── context.py     #   IF, CASE and DO context around a source line
 │   ├── trace.py       #   evidence for one variable path, by section
+│   ├── investigate.py #   one question routed to a few lookups, opt-in
 │   ├── programs.py    #   the main program in main.f90.in, as a procedure
 │   ├── reads.py       #   where each value is read, and how
 │   ├── operators.py   #   which function an operator on whole records calls
