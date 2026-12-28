@@ -27,7 +27,7 @@ from bisect import bisect_left, bisect_right
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
-from typing import Any, Iterable, Iterator
+from typing import Any, Collection, Iterable, Iterator
 
 from tamandua.index.build import field_path, read_targets
 from tamandua.index.claims import Reference, call_sites, references
@@ -120,8 +120,12 @@ def paths_in(text: str) -> set[str]:
     return found
 
 
-def same_element(left: str, right: str) -> str:
-    """``same``, ``different`` or ``unknown``: whether two references are one element."""
+def same_element(left: str, right: str, moved: Collection[str] = ()) -> str:
+    """``same``, ``different`` or ``unknown``: whether two references are one element.
+
+    ``moved`` names values assigned between the two. A subscript using one shows
+    nothing, however it is spelled: ``k`` and ``k-1`` are one layer once ``k`` went up.
+    """
     one, two = parse(left), parse(right)
     if one is None or two is None:
         return "unknown"
@@ -131,7 +135,7 @@ def same_element(left: str, right: str) -> str:
         return "unknown"
     answer = "same"
     for a, b in zip(one[1], two[1]):
-        if a == b:
+        if a == b and not moved:
             if "?" in a:
                 answer = "unknown"
             continue
@@ -141,12 +145,29 @@ def same_element(left: str, right: str) -> str:
             answer = "unknown"
             continue
         for x, y in zip(mine, theirs):
-            if x != y:
+            if "?" in x + y or (moved and (paths_in(x) | paths_in(y)) & set(moved)):
+                answer = "unknown"
+            elif x != y:
                 (p, m), (q, n) = _offset(x), _offset(y)
                 if p == q and m != n:
                     return "different"
                 answer = "unknown"
     return answer
+
+
+def covers(whole: str, part: str) -> bool:
+    """Whether assigning ``whole`` surely assigns ``part``: itself, its record or its array."""
+    one, two = parse(whole), parse(part)
+    if one is None or two is None or "?" in whole + part or not (two[0] + "%").startswith(one[0] + "%"):
+        return False
+    given = dict(text.split(":", 1) for text in two[1])
+    for text in one[1]:
+        at, inside = text.split(":", 1)
+        wanted = split_top_level(inside)
+        have = split_top_level(given[at]) if at in given else [":"] * len(wanted)
+        if len(wanted) != len(have) or any(x not in (":", y) for x, y in zip(wanted, have)):
+            return False
+    return True
 
 
 def _offset(text: str) -> tuple[str, int]:
@@ -369,6 +390,9 @@ class Walk:
         self.tracked: list[Tracked] = []
         #: Calls not followed: order, visit, line, callee.
         self.unfollowed: list[tuple[Order, Visit, int, str]] = []
+        #: Calls whose target is not settled: order, visit, statement, callee.
+        self.unresolved: list[tuple[Order, Visit, LogicalStatement, str]] = []
+        self._lost: dict[str, set[str]] = defaultdict(set)
         self.reads: list[tuple[Order, Visit, int, str, str]] = []
         self._bodies: dict[str, Body] = {}
         self._calls: dict[str, list[tuple[int, LogicalStatement, int, Reference, Scope, bool]]] = {}
@@ -579,6 +603,7 @@ class Walk:
         rows, covered = [], set()
 
         def lost(callee: str, problem: dict[str, Any], lines: list[str]) -> None:
+            self._lost[key].add(callee.lower())
             self.gap("call", f"Calls to {callee} in {scope.proc.name} are not followed: {problem['message']}",
                      reason=problem["reason"], at=", ".join(lines))
 
@@ -693,8 +718,12 @@ class Walk:
     def _visit(self, visit: Visit, active: tuple[str, ...]) -> None:
         self.work += len(visit.scope.statements)
         self._record(visit)
-        followed = 0
-        for number, item, reference_number, reference, target, renamed in self.calls(visit.body):
+        followed, calls = 0, self.calls(visit.body)
+        for callee in sorted(self._lost.get(visit.name.lower(), ())):
+            self.unresolved += [((*visit.prefix, number, 0, 0), visit, item, callee)
+                                for number, item in enumerate(visit.scope.statements)
+                                if re.search(rf"(?<![\w%]){re.escape(callee)}(?!\w)", re.sub(r"\s*%\s*", "%", item.text), re.IGNORECASE)]
+        for number, item, reference_number, reference, target, renamed in calls:
             order = (*visit.prefix, number, 0, reference_number)
             callee, at = target.proc.name, f"{visit.scope.file}:{item.line}"
             rows, problems = _arguments(target.proc, reference)

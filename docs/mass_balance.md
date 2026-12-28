@@ -43,7 +43,8 @@ Facts that do not match the checkout give `uncertain` and no source lines.
   argument, by position or keyword. A local stays with its visit (`q#v3`), so two
   routines' `q` never match. `j = ihru` is followed when `j` is set only there.
 - **Elements.** Layers `1` and `2`, or `k` and `k-1`, are different. Two loops'
-  indices are `unknown`, and the row says so.
+  indices are `unknown`, and the row says so. So is any index assigned between the
+  two lines: `k` and then `k-1` are one layer once `k` has gone up.
 - **Branches.** `if`/`else`, `case`, and integer switches such as
   `cswat == 0` against `cswat == 2` rule out a pair, across calls too.
 - **Fluxes.** A flux assigned again between two lines is not the same flux.
@@ -61,13 +62,22 @@ flux leaving a variable and entering another. `findings` are:
 | `reset_each_pass` | set back in a loop that then adds to it | the reset is outside the loop |
 | `overwritten_each_pass` | a budget set, not summed, in a loop | one pass only, such as `if (k == nly)` |
 | `repeated_entry` | one flux added twice to what may be one element | another layer, branch or flux |
+| `repeated_entry` with `repeats: budget` | one flux posted to one budget element more often than the pool moves it | another element, field, branch or flux; parts that add up; a second layer that also moves it |
 | `repeated_in_loop` | a loop adds a flux nothing in it changes | the flux is used up or set again |
 | `exit_between` | a guarded exit between pool and budget | no exit can separate them |
 | `bounded_change` | the pool has a floor, the budget gets the whole flux | marked weaker if the flux was capped first |
-| `conditions_differ` | one side has more conditions or loops | the flux was zeroed before both |
+| `conditions_differ` | one side has more conditions or loops | the flux was zeroed before both and is still 0 when a side is skipped |
 | `no_budget_update` | no followed line posts this flux | a pair exists |
 | `budget_without_pool` | a named budget field posts a flux no pool change uses | a pair exists |
 | `old_value_replaced`, `reset`, `clamped` | the amount moved is not written | |
+
+`conditions_differ` stays quiet only if nothing can undo the zero. An assignment,
+an unfollowed call or a moved index counts, unless it needs the same branch as the
+skipped line. Otherwise the row gives `zeroed_at` and `may_change_after_zero`.
+
+For a budget posted twice, `times_posted` and `times_moved` count the flux, number
+factors included. The check stays silent if no followed pool line uses the flux, or
+if the pool moves it in a loop that the posts are not in.
 
 `no_budget_update` says only that no *matching* line was found. The flux may be
 posted in another form. `walk_was_cut` marks one from an incomplete walk.
@@ -105,7 +115,9 @@ I read each cited line. None was run.
 | Carbon | `cbn_zhang2.f90:949` sets `rsd_rootdecay_c` for each layer below the first, so only the last layer that ran remains. Line 945 looks alike but is guarded by `k == 1` and is not reported |
 | Water | `swr_percmain.f90:100` adds septic inflow again on each pass of the loop at 88. `slug` is 1000 mm, so a second pass should be rare |
 
-A candidate that looks harmless: `swr_percmain.f90:145` zeroes `qtile` after
+Two candidates that look harmless. `swr_percmain.f90:116` takes `sepday` from every
+layer with excess water, but line 122 posts it only for the bottom layer. Above that,
+line 94 adds it to the next layer. Also, `swr_percmain.f90:145` zeroes `qtile` after
 line 125 added `lyrtile`. In the routines read, `lyrtile` is only ever set to 0.
 
 ## Measured
@@ -129,6 +141,11 @@ are real errors was **not measured**.
 ## Limits
 
 - Order is the order of the text. Which branch or pass ran is not known.
+- An index is checked only between the two lines. Layers `k` and `k-1` in one loop
+  pass are different, though the next pass may reach the same layer.
+- Opposite tests on real numbers, such as `x > 1` and `x <= 1` in two separate
+  `if`s, are not seen as exclusive. An `else` is.
+- Two running totals that move the same way as the pool can hide a second post.
 - `ihru` as a subscript is assumed to hold still unless a followed routine sets it.
 - `a*(b+c)` does not match `a*b + a*c`, and a flux summed first and posted later
   is not matched. `pl_fert` adds fertilizer by layer and posts one total, so its

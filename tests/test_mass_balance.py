@@ -16,7 +16,7 @@ import pytest
 
 from tamandua.index import build_source_index, load_snapshot, save_rhs, save_snapshot
 from tamandua.index.mass_balance import MIN_BYTES, SECTIONS, main, mass_balance
-from tamandua.index.mass_balance_walk import Bounds, factors, parse, paths_in, same_element
+from tamandua.index.mass_balance_walk import Bounds, covers, factors, parse, paths_in, same_element
 from tamandua.index.pinned import PinnedSource
 
 CORPUS = os.environ.get("SWATPLUS_REFERENCE_CORPUS")
@@ -160,6 +160,89 @@ ROUTINES = {
 }
 
 
+TAKE, POST = "sol(1)%ly(1)%n = sol(1)%ly(1)%n - q", "bud(1)%loss = bud(1)%loss + q"
+TAKE_K, TAKE_ABOVE = "sol(1)%ly(k)%n = sol(1)%ly(k)%n - q", "sol(1)%ly(k-1)%n = sol(1)%ly(k-1)%n - q"
+GUARDED = f"if (mode == 1) then\n{TAKE}\nend if\n{POST}"
+ARRAY = f"if (mode == 1) then\n{TAKE}\nend if\n{POST}".replace("- q", "- f(k)").replace("+ q", "+ f(k)")
+INNER = "contains\nsubroutine inner\nq = rate\nend subroutine inner"
+LONE = INNER.replace("inner", "lone_inner")
+
+#: The removal is skipped unless mode is 1. Is the amount posted then still 0?
+ZERO_LOST = {
+    "stale_zero": f"q = 0.\nq = rate\n{GUARDED}",
+    "hidden_zero": f"q = 0.\nif (mode == 2) q = rate\n{GUARDED}",
+    "real_guard": f"q = 0.\nif (rate > 1.) q = rate\n{GUARDED}",
+    "switch_moved": f"q = 0.\nif (mode == 1) q = rate\nmode = 0\n{GUARDED}",
+    "one_of_two": f"q = 0.\nif (mode == 1 .or. rate > 1.) q = rate\n{GUARDED}",
+    "budget_skipped": f"q = 0.\nq = rate\n{TAKE}\nif (mode == 1) {POST}",
+    "budget_is_flux": "bud(1)%loss = 0.\nbud(1)%loss = rate\nif (mode == 1) sol(1)%ly(1)%n = sol(1)%ly(1)%n - bud(1)%loss",
+    "index_moved": f"k = 1\nf(k) = 0.\nk = 2\n{ARRAY}",
+    "other_zeroed": f"k = 2\nf(1) = 0.\n{ARRAY.replace('f(k)', 'f(2)')}",
+    "called_since": f"supply = 0.\ncall resupply\n{GUARDED}".replace("- q", "- supply").replace("+ q", "+ supply"),
+    "contained_since": f"q = 0.\ncall lone_inner\n{GUARDED}\n{LONE}",
+    # two routines each contain an `inner`, so which one is called is not settled
+    "unsettled_since": f"q = 0.\ncall inner\n{GUARDED}\n{INNER}",
+    "unknown_since": f"q = 0.\ncall elsewhere (q)\n{GUARDED}",
+}
+ZERO_KEPT = {
+    "same_test_twice": f"q = 0.\nif (mode == 1) q = rate\n{GUARDED}",
+    "stricter_test": f"q = 0.\nif (mode == 1 .and. rate > 1.) q = rate\n{GUARDED}",
+    "zero_again": f"q = 0.\nif (rate > 1.) q = 0.\nq = 0.5 * q\n{GUARDED}",
+    "zeroed_late": f"q = 0.\nq = rate\nq = 0.\n{GUARDED}",
+    "whole_array": f"f = 0.\nk = 1\nk = 2\n{ARRAY}",
+    "set_with_budget": f"q = 0.\nif (mode == 1) then\nq = rate\n{POST}\nend if\n{TAKE}",
+    "unknown_apart": f"q = 0.\ncall elsewhere (rate)\n{GUARDED}",
+    "call_in_branch": "q = 0.\nif (mode == 1) then\ncall inner\n" + GUARDED.split("\n", 1)[1] + f"\n{INNER}",
+}
+LAYER_AGAIN = {
+    "shifted": f"k = 1\nq = rate\n{TAKE_K}\nk = 2\n{TAKE_ABOVE}",
+    "shifted_in_branch": f"k = 1\nq = rate\n{TAKE_K}\nif (rate > 1.) k = 2\n{TAKE_ABOVE}",
+}
+LAYER_APART = {
+    "steady_layers": f"k = 2\nq = rate\n{TAKE_K}\n{TAKE_ABOVE}",
+    "layers_in_loop": f"q = rate\ndo k = 2, nly\n{TAKE_K}\n{TAKE_ABOVE}\nend do",
+    "other_column": f"k = 1\nq = rate\n{TAKE_K}\nk = 2\n{TAKE_ABOVE.replace('sol(1)', 'sol(2)')}",
+    "shifted_first": f"k = 1\nk = 2\nq = rate\n{TAKE_K}\n{TAKE_ABOVE}",
+}
+TAKE_TWO = TAKE.replace("ly(1)", "ly(2)")
+POSTED_AGAIN = {
+    "double_post": (f"q = rate\n{TAKE}\n{POST}\n{POST}", "2", "1"),
+    "double_call": (f"q = rate\n{TAKE}\ncall post_it (q)\ncall post_it (q)", "2", "1"),
+    "post_first": (f"q = rate\n{POST}\n{POST}\n{TAKE}", "2", "1"),
+    "one_statement": (f"q = rate\n{TAKE}\n{POST} + q", "2", "1"),
+    "split_and_whole": (f"q = rate\n{TAKE}\n{POST.replace('+ q', '+ 0.5 * q')}\n{POST.replace('+ q', '+ 0.5 * q')}\n{POST}",
+                        "2.0", "1"),
+    "branch_and_after": (f"q = rate\n{TAKE}\nif (rate > 1.) {POST}\n{POST}", "2", "1"),
+    "maybe_erased": (f"q = rate\n{TAKE}\n{POST}\nif (rate > 1.) bud(1)%loss = 0.\n{POST}", "2", "1"),
+    "transfer_twice": (f"q = rate\n{TAKE}\n{TAKE_TWO.replace('- q', '+ q')}\n{POST}\n{POST}", "2", "1"),
+    "budget_shifted": (f"q = rate\n{TAKE}\nk = 1\n{POST.replace('(1)', '(k)')}\nk = 2\n{POST.replace('(1)', '(k-1)')}",
+                       "2", "1"),
+}
+POSTED_RIGHT = {
+    "one_post": f"q = rate\n{TAKE}\n{POST}",
+    "two_elements": f"q = rate\n{TAKE}\n{POST}\n{POST.replace('(1)', '(2)')}",
+    "two_budgets": f"q = rate\n{TAKE}\n{POST}\n{POST.replace('loss', 'gain')}",
+    "post_either": f"q = rate\n{TAKE}\nif (rate > 1.) then\n{POST}\nelse\n{POST}\nend if",
+    "post_by_mode": f"q = rate\n{TAKE}\nif (mode == 1) {POST}\nif (mode == 2) {POST}",
+    "post_by_layer": f"q = rate\n{TAKE}\ndo k = 1, nly\nif (k == 1) then\n{POST}\nelse if (k == 2) then\n{POST}\nend if\nend do",
+    "halves": f"q = rate\n{TAKE}\n{POST.replace('+ q', '+ 0.5 * q')}\n{POST.replace('+ q', '+ 0.5 * q')}",
+    "unequal_parts": f"q = rate\n{TAKE}\n{POST.replace('+ q', '+ 0.8 * q')}\n{POST.replace('+ q', '+ 0.2 * q')}",
+    "two_layers_posted": f"q = rate\n{TAKE}\n{POST}\n{TAKE_TWO}\n{POST}",
+    "two_layer_loops": f"do k = 1, nly\n{TAKE_K}\n{POST}\nend do\ndo j = 1, nly\n{TAKE_K}\n{POST}\nend do".replace(
+        "- q", "- rate").replace("+ q", "+ rate"),
+    "taken_in_loop": f"q = rate\ndo k = 1, 2\n{TAKE_K}\nend do\n{POST}\n{POST}",
+    "erased": f"q = rate\n{TAKE}\n{POST}\nbud(1)%loss = 0.\n{POST}",
+    "new_amount": f"q = rate\n{TAKE}\n{POST}\nq = supply\n{POST}",
+    "taken_back": f"q = rate\n{TAKE}\n{POST}\n{POST.replace('+ q', '- q')}\n{POST}",
+}
+for name, text in {**ZERO_LOST, **ZERO_KEPT, **LAYER_AGAIN, **LAYER_APART, **POSTED_RIGHT,
+                   **{name: row[0] for name, row in POSTED_AGAIN.items()}}.items():
+    assert name not in ROUTINES
+    ROUTINES[name] = routine(name, text, declare="real, dimension(3) :: f")
+ROUTINES["resupply"] = routine("resupply", "supply = rate")
+ROUTINES["post_it"] = routine("post_it", POST.replace("+ q", "+ v"), "v", "real, intent (in) :: v")
+
+
 def build(folder: Path, routines: dict[str, str]):
     (folder / "src").mkdir(parents=True)
     for name, text in {"pools": MODULE, **routines}.items():
@@ -197,6 +280,19 @@ def kinds(report) -> set[str]:
 ])
 def test_elements_are_told_apart_only_when_the_text_settles_it(left, right, answer):
     assert same_element(left, right) == same_element(right, left) == answer
+
+
+def test_a_moved_subscript_settles_nothing():
+    one, two = "m::sol(1)%ly(m::k)%n", "m::sol(1)%ly(m::k-1)%n"
+    assert same_element(one, two, {"m::k"}) == same_element(one, one, {"m::k"}) == "unknown"
+    assert same_element(one, "m::sol(2)%ly(m::k-1)%n", {"m::k"}) == "different"
+    assert same_element(one, two, {"m::other"}) == "different" and same_element(one, one, {"m::other"}) == "same"
+
+
+def test_a_whole_array_or_record_covers_its_elements():
+    assert covers("m::a", "m::a(1)%n") and covers("m::a(:)%n", "m::a(m::i)%n") and covers("m::a(1)", "m::a(1)%n")
+    assert not covers("m::a(1)%n", "m::a(2)%n") and not covers("m::a(1)%n", "m::a(1)")
+    assert not covers("m::a", "m::ab") and not covers("?a#v0", "?a#v0")
 
 
 def test_a_term_is_numbers_times_everything_else():
@@ -283,6 +379,51 @@ def test_a_defect_is_found_and_its_lookalike_is_not(tree, kind, defect, lookalik
     for name in lookalikes:
         report = follow(tree, name)
         assert report["changes"] and kind not in kinds(report), name
+
+
+@requires_corpus
+@pytest.mark.parametrize("name", ZERO_LOST)
+def test_an_earlier_zero_does_not_hide_an_amount_set_since(tree, name):
+    found = follow(tree, name)
+    (row,) = [row for row in found["findings"] if row["kind"] == "conditions_differ"]
+    assert not any("zero_when_skipped" in pair for pair in found["pairs"])
+    if name != "other_zeroed":  # there the zero went to another element, so none applies
+        assert row["zeroed_at"].startswith(f"{name}.f90:") and row["may_change_after_zero"]
+
+
+@requires_corpus
+@pytest.mark.parametrize("name", ZERO_KEPT)
+def test_an_amount_still_zero_when_a_side_is_skipped_stays_quiet(tree, name):
+    found = follow(tree, name)
+    assert "conditions_differ" not in kinds(found)
+    assert any(pair.get("zero_when_skipped") for pair in found["pairs"])
+
+
+@requires_corpus
+def test_a_moved_index_can_reach_the_same_layer(tree):
+    for name in LAYER_AGAIN:
+        (row,) = [row for row in follow(tree, name)["findings"] if row["kind"] == "repeated_entry"]
+        assert row["same_element"] == "unknown", name
+    for name in LAYER_APART:
+        report = follow(tree, name)
+        assert len(report["changes"]) == 2 and "repeated_entry" not in kinds(report), name
+
+
+@requires_corpus
+@pytest.mark.parametrize("name", POSTED_AGAIN)
+def test_a_flux_posted_more_often_than_it_moves_is_a_candidate(tree, name):
+    _, posted, moved = POSTED_AGAIN[name]
+    (row,) = [row for row in follow(tree, name)["findings"] if row["kind"] == "repeated_entry"]
+    assert (row["repeats"], row["times_posted"], row["times_moved"], row["status"]) == ("budget", posted, moved, "candidate")
+    assert row["same_element"] == ("unknown" if name == "budget_shifted" else "same")
+
+
+@requires_corpus
+@pytest.mark.parametrize("name", POSTED_RIGHT)
+def test_posts_that_each_have_their_own_reason_stay_quiet(tree, name):
+    report = follow(tree, name)
+    assert [row for row in report["changes"] if row["role"] == "budget"]
+    assert not [row for row in report["findings"] if row.get("repeats") == "budget"]
 
 
 @requires_corpus

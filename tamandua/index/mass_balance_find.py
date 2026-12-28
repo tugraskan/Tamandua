@@ -11,7 +11,8 @@ values a run would have to show.
 ``bounded_change``         the pool change is limited, the posting is not
 ``conditions_differ``      a pair where one side runs under more conditions
 ``exit_between``           a guarded RETURN, CYCLE or EXIT between a pair
-``repeated_entry``         one flux added twice to what may be one element
+``repeated_entry``         one flux added twice to what may be one element, or posted
+                           to one budget more often than the pool moves it
 ``repeated_in_loop``       a loop adds a flux that nothing in it changes
 ``reset_after_update``     a total set back to a literal after it was added to
 ``reset_each_pass``        a total set back at the start of every loop pass
@@ -25,6 +26,7 @@ from __future__ import annotations
 
 import re
 from collections import defaultdict
+from decimal import Decimal
 from typing import Any, Iterable
 
 from tamandua.index.build import field_path
@@ -32,8 +34,9 @@ from tamandua.index.compare import _guard, spelled
 from tamandua.index.context import ContextRegion
 from tamandua.index.follow import _EXTREMA, _relation
 from tamandua.index.mass_balance_walk import (
-    _DO_INDEX, Event, Flux, Order, Visit, Walk, parse, paths_in, same_element,
+    _DO_INDEX, Event, Flux, Order, Visit, Walk, covers, parse, paths_in, same_element,
 )
+from tamandua.index.pinned import Unverifiable
 from tamandua.index.reads import _IF, _LABEL, _closing, split_top_level
 
 EXCLUSIVE, PER_PASS, COMPATIBLE, UNKNOWN = "exclusive", "exclusive_in_one_pass", "compatible", "unknown"
@@ -89,6 +92,11 @@ def _anywhere(key: str) -> str:
     return re.sub(r"#v\d+", "", key)
 
 
+def _amount(flux: Flux) -> Decimal:
+    """How many times the flux is added; negative when it is taken away."""
+    return -flux.coefficient if flux.sign == "-" else flux.coefficient
+
+
 def _test(statement: str) -> str:
     text = _LABEL.sub("", re.sub(r"^\w+\s*:\s*(?=if)", "", statement))
     match = _IF.match(text)
@@ -106,6 +114,8 @@ class Finder:
         self.findings: list[dict[str, Any]] = []
         self._rows: dict[tuple, dict[str, Any]] = {}
         self._units: dict[tuple[str, str], str | None] = {}
+        self._at = {event.order: event for event in walk.events}
+        self._hosts: dict[str, set[str] | None] = {}
 
     # ------------------------------------------------ can both happen?
 
@@ -222,26 +232,30 @@ class Finder:
     def element(self, a: Event, b: Event) -> str:
         """:func:`same_element`, less sure once a subscript was assigned in between."""
         answer = same_element(a.element, b.element)
-        parsed = parse(a.element)
-        if answer == "same" and parsed:
-            names = {path for text in parsed[1] for path in paths_in(text.split(":", 1)[1])}
-            if names and any(True for _ in self.walk.writes(names, *sorted((a.order, b.order)))):
-                return "unknown"
-        return answer
+        if answer == "unknown" or a.path != b.path:
+            return answer  # a moved subscript cannot settle it
+        names = self._subscripts(a) | self._subscripts(b)
+        return same_element(a.element, b.element, {name for name in names if self._assigned(name, a, b)})
+
+    def _assigned(self, name: str, a: Event, b: Event) -> bool:
+        """:meth:`changed` for one name, stopping at the first assignment."""
+        first, last = sorted((a, b), key=lambda item: item.order)
+        return any(order != first.order and EXCLUSIVE not in (
+            self.together((visit, line), (first.visit, first.line))[0],
+            self.together((visit, line), (last.visit, last.line))[0])
+            for order, visit, line in self.walk.writes((name,), first.order, last.order))
 
     # ------------------------------------------------------ what surrounds
 
     def around(self, event: Event) -> dict[str, tuple[str, Order]]:
         """Conditions and loops on an event from the root down, keyed by where they stand."""
-        rows = {}
-        for visit, line in event.visit.chain(event.line):
-            for region in self.walk.regions(visit, line)[1]:
-                if region.kind == "select case":
-                    continue
-                shown = region.statement if region.kind == "do" else _guard(region)[1]
-                rows[f"{visit.id}:{region.line}:{region.kind}"] = (
-                    f"{visit.scope.file}:{region.line} {shown}", (visit.id, region.line))
-        return rows
+        return {key: (f"{visit.scope.file}:{region.line} "
+                      f"{region.statement if region.kind == 'do' else _guard(region)[1]}", (visit.id, region.line))
+                for key, (visit, region) in self._guards(event.visit, event.line).items()}
+
+    def _guards(self, visit: Visit, line: int) -> dict[str, tuple[Visit, ContextRegion]]:
+        return {f"{at.id}:{region.line}:{region.kind}": (at, region) for at, where in visit.chain(line)
+                for region in self.walk.regions(at, where)[1] if region.kind != "select case"}
 
     def unit(self, event: Event) -> str | None:
         """The unit the source documents for the target, if it does."""
@@ -328,6 +342,7 @@ class Finder:
                 if flux.paths and not flux.key.startswith("?") and event.operation in ("add", "set"):
                     by_flux[flux.key].append((event, flux))
         self._compare(live, by_flux)
+        self._posted_again(by_flux)
         self._resets(live)
         for event in live:
             if event.role and event.operation == "add":
@@ -473,18 +488,116 @@ class Finder:
                 and self.together((item.visit, item.line), (budget.visit, budget.line))[0] in (EXCLUSIVE, PER_PASS)
                 for item in self.walk.events):
             return
-        # `flux = 0` before both, under what they share, makes the missing side harmless.
-        first = min(pool.order, budget.order)
-        for event in self.walk.events:
-            if (event.order < first and event.operation == "reset" and event.path in flux.paths
-                    and event.raw.update.expression.strip("0.") == "" and len(flux.key.split("*")) == 1
-                    and self.around(event).keys() <= mine.keys() & theirs.keys()
-                    and self.around(event).keys() >= mine.keys() & theirs.keys()
-                    and not any(key.endswith(":do") for key in mine.keys() ^ theirs.keys())):
-                self._add(self.pairs, ("pair", "same_flux", pool.at, _anywhere(flux.key), budget.at, events[1][2].text if events[1][2] else ""), {},
-                          (pool.visit.id, budget.visit.id))["zero_when_skipped"] = event.at
-                return
-        self.finding("conditions_differ", events, only_around_pool=only_pool, only_around_budget=only_budget)
+        zero, since = self._zeroed(pool, flux, budget, whole_budget=events[1][2] is None)
+        if zero and not since:
+            self._add(self.pairs, ("pair", "same_flux", pool.at, _anywhere(flux.key), budget.at, events[1][2].text if events[1][2] else ""), {},
+                      (pool.visit.id, budget.visit.id))["zero_when_skipped"] = zero.at
+            return
+        self.finding("conditions_differ", events, only_around_pool=only_pool, only_around_budget=only_budget,
+                     **({"zeroed_at": zero.at, "may_change_after_zero": since[:MAX_ADDED]} if zero else {}))
+
+    def _zeroed(self, pool: Event, flux: Flux, budget: Event, whole_budget: bool) -> tuple[Event | None, list[str]]:
+        """The last ``flux = 0`` before both lines, and what may undo it while one of them is skipped.
+
+        With nothing to undo it, the line that still runs moves 0 whenever the other
+        does not, so the missing side is harmless.
+        """
+        mine, theirs = self._guards(pool.visit, pool.line), self._guards(budget.visit, budget.line)
+        shared, first = mine.keys() & theirs.keys(), min(pool.order, budget.order)
+        if any(key.endswith(":do") for key in mine.keys() ^ theirs.keys()):
+            return None, []
+        zero = next((event for event in reversed(self.walk.events) if event.order < first and self._is_zero(event)
+                     and covers(event.element, flux.key)
+                     and self._guards(event.visit, event.line).keys() == shared), None)
+        if zero is None:
+            return None, []
+        # An index matters only when the zero went to that one element, not to the whole array.
+        paths = {parse(flux.key)[0], *self._subscripts(zero)}
+        since: set[str] = set()
+        for runs, skipped in ((budget, mine), (pool, theirs)):
+            extra = {key: skipped[key] for key in skipped.keys() - shared}
+            if not extra:
+                continue
+            # When the budget is itself the flux, what its own statement sets counts too.
+            last = (*budget.order, 0) if whole_budget and runs is budget else runs.order
+            writes = [(order, visit, line, "") for order, visit, line in self.walk.writes(paths, zero.order, last)]
+            for order, visit, line, callee in [*writes, *self._unseen(paths, zero.order, last)]:
+                if not (self._keeps_zero(order, flux) or self._implies(visit, line, extra) or self.together(
+                        (visit, line), (runs.visit, runs.line))[0] in (EXCLUSIVE, PER_PASS)):
+                    since.add(f"{visit.scope.file}:{line}" + (f" ({callee})" if callee else ""))
+        return zero, sorted(since)
+
+    @staticmethod
+    def _is_zero(event: Event) -> bool:
+        return event.operation in ("reset", "clamp") and event.raw.update.expression.strip("0.") == ""
+
+    def _keeps_zero(self, order: Order, flux: Flux) -> bool:
+        """Whether a write leaves a zero flux at zero: ``q = 0.`` or ``q = q * x``."""
+        event = self._at.get(order)
+        parsed = parse(flux.key)
+        return bool(event and parsed and event.path == parsed[0] and (self._is_zero(event) or event.operation == "scale"))
+
+    def _unseen(self, paths: Iterable[str], first: Order, last: Order) -> list[tuple[Order, Visit, int, str]]:
+        """Calls between two places that were not followed or not settled and may assign one of ``paths``."""
+        paths = tuple(paths)
+        found = [(order, visit, item.line, callee) for order, visit, item, callee in self.walk.unresolved
+                 if first < order < last and any(_relation(name, path) for path in paths for name in paths_in(
+                     self.walk.canon(visit, item.text, item.line)))]
+        for order, visit, line, callee in (*self.walk.unfollowed, *(
+                (order, visit, item.line, callee) for order, visit, item, callee in self.walk.unresolved)):
+            if not first < order < last:
+                continue
+            below = self.walk.closure(callee)
+            for path in paths:
+                name, _, holder = path.split("%")[0].partition("#v")
+                if holder:  # a local: only a routine contained in its owner can reach it
+                    owner = self.walk.visits[int(holder)].name.lower()
+                    changes = any(site.rpartition(":")[0].lower() in self._contained(owner, below)
+                                  for key, sites in self.index.writers.items()
+                                  if key.split("%")[0] == name.split("@")[0] for site in sites)
+                else:
+                    changes = bool(below & self.walk.changers(path))
+                if changes:
+                    found.append((order, visit, line, callee))
+                    break
+        return found
+
+    def _contained(self, owner: str, names: Iterable[str]) -> set[str]:
+        """Those of ``names`` that stand inside ``owner``, or whose place is not settled."""
+        found = set()
+        for name in names:
+            if name not in self._hosts:
+                try:
+                    self._hosts[name] = {host.name.lower() for host in self.walk.pinned.scope(name).hosts}
+                except Unverifiable:
+                    self._hosts[name] = None
+            if self._hosts[name] is None or owner in self._hosts[name]:
+                found.add(name)
+        return found
+
+    def _implies(self, visit: Visit, line: int, needed: dict[str, tuple[Visit, ContextRegion]]) -> bool:
+        """Whether a line runs only when every ``needed`` branch is taken too."""
+        around = self._guards(visit, line)
+        known = {text: place for at, region in around.values() if region.kind in ("if", "logical if", "else if")
+                 for text, place in self._parts(at, region)}
+        for key, (at, region) in needed.items():
+            if key in around:
+                continue
+            if region.kind not in ("if", "logical if"):
+                return False
+            for text, place in self._parts(at, region):
+                if text not in known or "?" in text:
+                    return False
+                names, (low, high) = paths_in(text), sorted((place, known[text]))
+                if any(True for _ in self.walk.writes(names, low, high)) or self._unseen(names, low, high):
+                    return False
+        return True
+
+    def _parts(self, visit: Visit, region: ContextRegion) -> list[tuple[str, Order]]:
+        """The tests a branch needs, each with where it is made."""
+        test = _test(region.statement)
+        place = (*visit.prefix, visit.body.first.get(region.line, 0))
+        return [(self.walk.canon(visit, part, region.line), place) for part in _conjuncts(test) or [test]]
 
     def _exits(self, a: Event, b: Event, events: list) -> None:
         first, last = sorted((a, b), key=lambda item: item.order)
@@ -511,6 +624,83 @@ class Finder:
             return
         self.finding("repeated_entry", [("first", a, flux), ("second", b, theirs)], same_element=element,
                      **({"note": note} if note else {}))
+
+    def _posted_again(self, by_flux: dict[str, list[tuple[Event, Flux]]]) -> None:
+        """One flux posted to one budget element more often than a followed pool change moves it.
+
+        Two posts are right when two layers lose the flux, or when each posts a
+        part, so the posts are counted against the pool and not only compared.
+        """
+        for rows in by_flux.values():
+            adds = [row for row in rows if row[0].operation == "add"]
+            posts = [row for row in adds if row[0].role == "budget"]
+            moves = [row for row in adds if row[0].role != "budget"]
+            if not any(event.role == "pool" for event, _ in moves):
+                continue
+            for number, (last, flux) in enumerate(posts):
+                earlier, undone = [], Decimal(0)
+                for event, item in posts[:number]:
+                    if event.path != last.path or not self._spend() or not self._same_value(event, flux, last) or (
+                            self.element(event, last) == "different" or self._erased(event, last)):
+                        continue
+                    if _amount(item) * _amount(flux) > 0:
+                        earlier.append((event, item))
+                    else:
+                        undone += abs(item.coefficient)
+                earlier = self._jointly(earlier, [last])
+                if not earlier:
+                    continue
+                group = [event for event, _ in earlier] + [last]
+                moved = self._moved(moves, flux, group)
+                posted = sum((abs(item.coefficient) for _, item in earlier), abs(flux.coefficient)) - undone
+                if moved is None or posted <= moved:
+                    continue
+                states = {self.element(event, last) for event in group[:-1]}
+                hidden = self.walk.hidden_changes((*flux.paths, last.path), group[0].order, last.order)
+                shown = [("first" if place == 0 else "also", *row) for place, row in enumerate(earlier[:MAX_ADDED])]
+                self.finding("repeated_entry", [*shown, ("second", last, flux)],
+                             same_element="same" if states == {"same"} else "unknown", repeats="budget",
+                             times_posted=str(posted), times_moved=str(moved),
+                             **({"may_change_in": hidden} if hidden else {}))
+
+    def _same_value(self, a: Event, flux: Flux, b: Event) -> bool:
+        """Whether both can run in one pass with the flux unchanged between them."""
+        return self.together((a.visit, a.line), (b.visit, b.line))[0] in (COMPATIBLE, UNKNOWN) and not self.changed(
+            flux.paths, a, b)[0]
+
+    def _jointly(self, rows: list[tuple[Event, Flux]], fixed: list[Event]) -> list[tuple[Event, Flux]]:
+        """Rows that can all run together with ``fixed``, largest first, in text order."""
+        chosen: list[tuple[Event, Flux]] = []
+        for event, flux in sorted(rows, key=lambda row: -abs(row[1].coefficient)):
+            if all(self.together((event.visit, event.line), (other.visit, other.line))[0] in (COMPATIBLE, UNKNOWN)
+                   for other in (*fixed, *(item for item, _ in chosen))):
+                chosen.append((event, flux))
+        return sorted(chosen, key=lambda row: row[0].order)
+
+    def _moved(self, moves: list[tuple[Event, Flux]], flux: Flux, posts: list[Event]) -> Decimal | None:
+        """How many times the flux enters or leaves beside ``posts``; ``None`` when that is not shown.
+
+        Other variables moving the same way as the pool count too: a budget may
+        stand for both. A move in a loop the posts are not in runs an unknown number of times.
+        """
+        near = [row for row in moves if self._spend() and self._same_value(row[0], flux, posts[-1])]
+        ways = {_amount(item) > 0 for event, item in near if event.role == "pool"}
+        near = [row for row in near if (_amount(row[1]) > 0) in ways]
+        loops = [{key for key in self._guards(event.visit, event.line) if key.endswith(":do")}
+                 for event in (*posts, *(event for event, _ in near))]
+        if not ways or not set().union(*loops[len(posts):]) <= set().union(*loops[:len(posts)]):
+            return None
+        return max(sum((abs(item.coefficient) for _, item in self._jointly(
+            [row for row in near if (_amount(row[1]) > 0) is way], posts)), Decimal(0)) for way in ways)
+
+    def _erased(self, first: Event, last: Event) -> bool:
+        """Whether the budget is surely set anew between two posts, so the first no longer counts."""
+        around = self._guards(last.visit, last.line).keys()
+        return any(first.order < event.order < last.order and event.role == "budget" and not event.unreachable
+                   and event.operation in ("set", "reset") and covers(event.element, last.element)
+                   and self._guards(event.visit, event.line).keys() <= around
+                   and not any(self._assigned(name, event, last) for name in self._subscripts(last))
+                   for event in self.walk.events)
 
     def _transfer(self, pool: Event, flux: Flux, moved: list[tuple[Event, Flux]]) -> None:
         self._add(self.transfers, ("transfer", _anywhere(flux.key), *sorted({pool.at, *(event.at for event, _ in moved)})), {
