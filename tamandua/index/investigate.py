@@ -139,10 +139,15 @@ def _ambiguous(name: str, message: str, rows: list[dict]) -> _Unresolved:
 # -------------------------------------------------------------- gatherers
 
 def _merge_sites(rows: list[dict], path: str) -> list[dict]:
-    """One row per source line. A line that uses a value twice keeps both kinds."""
-    merged: dict[str, dict] = {}
+    """One row per source line, or per pair of lines when a value read there is copied later.
+
+    A line that uses a value twice keeps both kinds. A read copied in two places is two
+    rows, so both copies are counted and paged.
+    """
+    merged: dict[tuple[str, str], dict] = {}
     for row in rows:
-        site = merged.setdefault(row["at"], {"at": row["at"], "procedure": row["procedure"], "line": row["line"]})
+        key = row["at"], row["via"]["at"] if "via" in row else ""
+        site = merged.setdefault(key, {"at": row["at"], "procedure": row["procedure"], "line": row["line"]})
         text = row.get("statement") or row.get("expression")
         if text and text != "unavailable":
             site["text"] = text
@@ -474,7 +479,34 @@ _CUES = {
 }
 
 
-_OBJECT = re.compile(r"\b(?:calls?|calling|callers?\s+of)\s+(?:the\s+)?$", re.IGNORECASE)
+_OBJECT = re.compile(r"\b(?:calls?(?:\s+to)?|calling|callers?\s+of|invok(?:es?|ing)|reach(?:es|ing)?)\s+(?:the\s+)?[`'\"]?$",
+                     re.IGNORECASE)
+_LEAD = rf"(?:\s+(?:the|{_ROLE}))*\s*[`'\"]?$"  # between a cue and the name it applies to
+#: What can follow a name used as one. "surface?" and "surface routine" can be; "surface runoff" is not.
+_NAME_ENDS = re.compile(rf"[`'\"]?(?:\s+(?:{_ROLE}))?\s*(?:$|[?.,;:)]|(?:and|or|to|from|by|in|inside|within|directly|ever|when"
+                        r"|before|after|with|is|are|calls?|called|reach(?:es)?|invokes?|uses?|sets?|reads?|writes?)\b)", re.IGNORECASE)
+_SCOPE = re.compile(rf"\b(?:from|in|inside|within|by){_LEAD}", re.IGNORECASE)
+_PATH_END = re.compile(rf"\b(?:from|to|between|and){_LEAD}", re.IGNORECASE)
+_PATH_WORD = re.compile(r"\b(?:paths?|chains?|routes?)\b", re.IGNORECASE)
+_CALL_FOLLOWS = re.compile(rf"[`'\"]?\s+(?:(?:{_ROLE}|is|are|was|gets?|ever|also|directly|indirectly)\s+)*"
+                           r"(?:calls?|called|invokes?|invoked|reach(?:es|ed)?)\b", re.IGNORECASE)
+_KIND_OF = re.compile(r"\b(?:which|what|any|every|each|an?|another|no)\s+$", re.IGNORECASE)  # "which command calls"
+
+#: Words that take the name after them out of the question.
+_EXCLUDING = re.compile(
+    r"(?:\b(?:outside|except(?:ing)?|exclud(?:e|es|ed|ing)|besides?|beyond|barring|ignor(?:e|ing)|omit(?:ting)?|without|minus"
+    r"|(?:apart|aside)\s+from|in\s+addition\s+to|save\s+for|leav(?:e|ing)\s+out"
+    r"|(?:other|else|elsewhere)(?:\s+\w+){0,3}?\s+than|(?:rather\s+than|instead\s+of)\s+(?:in|inside|within|by|from)"
+    r"|not\s+(?:in|inside|within|by|from|counting|including)"
+    r"|(?:all|any\w*|every\w*|no|nothing|nowhere|none)(?:\s+\w+)?\s+but)\b|\bnon-)"
+    r"(?:\s+(?:of|for|in|inside|within|from|by|at|to|those|that|sites?|places?|uses?|used|calls?|calling|reads?|reading"
+    rf"|writes?|writing|sets?|setting|where|when|it|is))*{_LEAD}|\bbut\s+not{_LEAD}", re.IGNORECASE)
+_EXCLUDED_AFTER = re.compile(r"[`'\"]?\s+(?:is\s+)?(?:excluded|excepted|omitted|ignored|aside)\b", re.IGNORECASE)
+_LISTED = re.compile(rf"[`'\"]?\s*(?:,|,?\s*(?:and|or|nor))(?:\s+(?:in|inside|within|by|from|not))*{_LEAD}", re.IGNORECASE)
+#: "Where else", "what other routines": the routine named is where the asker has already looked.
+_ELSEWHERE = re.compile(
+    r"\b(?:elsewhere|(?:where|anywhere|somewhere|who|anyone|anything|something)\s+else|what\s+else\s+(?!do|is\b|are\b|in\b)"
+    rf"|(?:an)?other\s+(?:{_ROLE}|place|site|caller|module|program)s?)\b", re.IGNORECASE)
 #: Words a question is made of. SWAT+ also uses some of them as component names.
 _ORDINARY = re.compile("|".join((
     *(words for cues in _CUES.values() for _, words in cues),
@@ -507,6 +539,35 @@ def _holds(location: str, line: int) -> bool:
 
 def _masked(text: str, match: re.Match) -> str:
     return text[:match.start()] + " " * (match.end() - match.start()) + text[match.end():]
+
+
+def _names_a_routine(before: str, after: str, linking: bool) -> bool:
+    """Whether an ordinary word that is also a procedure is used as its name here."""
+    if _KIND_OF.search(before):
+        return False
+    if linking and _CALL_FOLLOWS.match(after):
+        return True
+    return bool(_NAME_ENDS.match(after)) and bool(
+        _OBJECT.search(before) or _EXCLUDING.search(before)
+        or (linking and (_SCOPE.search(before) or (_PATH_WORD.search(before) and _PATH_END.search(before)))))
+
+
+def _excluded(question: str, names: list[tuple]) -> set[tuple[str, str]]:
+    """The ``(name, task)`` pairs a question rules out, such as those in "outside a and b"."""
+    out: set[tuple[str, str]] = set()
+    previous = None
+    for item in names:
+        start, end, _, task, _ = item
+        listed = previous is not None and previous[3] == task and _LISTED.fullmatch(question[previous[1]:start])
+        if listed and not re.search(r"\b(?:and|or|nor)\b", listed.group(), re.IGNORECASE):
+            # A bare comma can end the exclusion: "Outside a, b sets x".
+            listed = re.match(r"[`'\"]?\s*(?:$|[?.,;]|(?:and|or)\b)", question[end:], re.IGNORECASE)
+        if _EXCLUDING.search(question[:start]) or _EXCLUDED_AFTER.match(question[end:]) or listed:
+            out.add(item[2:4])
+            previous = item
+        else:
+            previous = None
+    return out
 
 
 @dataclass
@@ -559,15 +620,16 @@ def _plan(index: SourceIndex, question: str) -> _Plan:
     maybe: list[dict] = []
     skipped: list[str] = []
     calling = bool(_CALLING.search(question))
+    linking = calling or bool(_PATH_WORD.search(question))
     for match in _WORD.finditer(text):
         word = match.group().lower()
         start, end = match.span()
         before = re.search(rf"\b({_ROLE})\s+[`'\"]?$", text[:start], re.IGNORECASE)
         after = re.match(rf"[`'\"]?\s+({_ROLE})\b", text[end:], re.IGNORECASE)
         role = _ROLES[(before or after).group(1).lower()] if before or after else ""
-        # "subroutine command" and "calls command?" name a routine. "lateral flow variable" names nothing.
+        # "subroutine command" and "does command call" name a routine. "lateral flow variable" names nothing.
         named = word in index.procedures and (
-            (before and role == "procedure") or (_OBJECT.search(text[:start]) and re.match(r"\s*(?:[?.,;]|$)", text[end:])))
+            (before and role == "procedure") or _names_a_routine(question[:start], question[end:], linking))
         quoted = bool(_QUOTED.match(text[start - 1:start]) and _QUOTED.match(text[end:end + 1]))
         kinds = []
         if word in index.procedures:
@@ -614,19 +676,35 @@ def _plan(index: SourceIndex, question: str) -> _Plan:
 
     names.sort()
     seen: set[tuple[str, str]] = set()
-    unique = [item for item in names if not (item[2:4] in seen or seen.add(item[2:4]))]
+    excluded = _excluded(question, names)
+    unique = [item for item in names if not (item[2:4] in seen or seen.add(item[2:4])) and item[2:4] not in excluded]
     procedures = [item for item in unique if item[3] == "procedure"]
     others = [item for item in unique if item[3] != "procedure"]
     relation = _relation(question, procedures) if len(unique) == 2 else None
+    elsewhere = bool(_ELSEWHERE.search(question))
+    limited = bool(others) and len(procedures) == 1 and not calling
     if relation:
-        plan.targets.append(Target(relation[1], "procedure", "call relationship in the question", relation[0]))
-    elif others and len(procedures) == 1 and not calling:
+        caller, called = relation
+        plan.targets.append(Target(called, "procedure", "call relationship in the question", *(
+            ("", ("callers",)) if elsewhere else (caller,))))
+    elif limited and elsewhere:
+        plan.targets += [Target(name, task, basis, "", _cues(task, question, name)) for _, _, name, task, basis in others]
+    elif limited:
         scope = procedures[0][2]
         plan.targets += [Target(name, task, f"{basis}; limited to the one procedure named", scope,
                                 _cues(task, question, name)) for _, _, name, task, basis in others]
     else:
         plan.targets += [Target(name, task, basis, "", _cues(task, question, name))
                          for _, _, name, task, basis in unique]
+    if elsewhere and (relation or limited):
+        plan.notes.append("The question also asks about other places, so sites are not limited to "
+                          f"{relation[0] if relation else procedures[0][2]}.")
+    for name, task in sorted(excluded):
+        if limited and not elsewhere and task == "procedure":
+            continue  # the sites are limited to another routine, which leaves this one out
+        plan.unresolved.insert(0, _Unresolved(
+            name, "unsupported", "Leaving a name out is not supported. Nothing was filtered, so the rows and counts can "
+            "include it.").row)
     if re.search(r"\bcolumns?\b", question, re.IGNORECASE):
         plan.handoffs += [_call("output_column", file=name) for _, _, name, task, _ in unique
                           if task == "file" and any(use.op == "write" for use in index.io_for_file(name))]
@@ -640,9 +718,17 @@ def _plan(index: SourceIndex, question: str) -> _Plan:
             plan.unresolved.append(_Unresolved(
                 "question", "unsupported", "No indexed variable, procedure or file is named. Give an exact name, or "
                 "find one from its meaning with search_fields.").row)
-    elif skipped:
-        plan.notes.append("These words are also indexed names but were not looked up: "
-                          f"{', '.join(list(dict.fromkeys(skipped))[:MAX_CANDIDATES])}.")
+    else:
+        # In a question about calls, a routine passed over can be half of what was asked.
+        looked_up = {name for _, _, name, _, _ in names}
+        for word in dict.fromkeys(skipped) if linking else ():
+            if word in index.procedures and word not in looked_up:
+                plan.unresolved.append(_ambiguous(word, "Also an indexed procedure, but not clearly named as one here. "
+                                                  "It was not looked up.", [{"target": word, "task": "procedure"}]).row)
+        skipped = [word for word in skipped if word not in looked_up and not (linking and word in index.procedures)]
+        if skipped:
+            plan.notes.append("These words are also indexed names but were not looked up: "
+                              f"{', '.join(list(dict.fromkeys(skipped))[:MAX_CANDIDATES])}.")
     if _RUN.search(question):
         plan.notes.append("Part of the question is about a run. These facts cannot answer that part.")
     return plan
@@ -658,7 +744,11 @@ def _relation(question: str, procedures: list[tuple]) -> tuple[str, str] | None:
         return second[2], first[2]
     if re.search(r"\b(?:calls?|reach|reaches|invokes?)\b", between) and " and " not in between:
         return first[2], second[2]
-    if re.search(r"\bpaths?\b", question, re.IGNORECASE) and re.fullmatch(r"\W*to(?:\s+the)?\W*", between):
+    if re.search(r"\b(?:calls?|calling|callers?\s+of|invok(?:es?|ing)|reach(?:es)?)\b[^,;]*$", question[:first[0]], re.IGNORECASE) \
+            and re.fullmatch(rf"\W*(?:\w+\s+){{0,3}}?(?:from|in|inside|within)(?:\s+(?:the|{_ROLE}))*\W*", between) \
+            and not re.search(r"\b(?:and|or)\b", between):
+        return second[2], first[2]
+    if _PATH_WORD.search(question) and re.fullmatch(r"\W*to(?:\s+the)?\W*", between):
         return first[2], second[2]
     return None
 

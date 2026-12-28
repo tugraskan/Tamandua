@@ -7,12 +7,13 @@ import re
 import pytest
 
 from tamandua.index import (
-    DerivedType, Field, IOUse, ModuleVariable, OperatorFacts, OperatorUse, Procedure, Provenance, Read, ScannerWarning,
+    Copy, DerivedType, Field, IOUse, ModuleVariable, OperatorFacts, OperatorUse, Procedure, Provenance, Read, ScannerWarning,
     SourceIndex, VariableDeclaration, WriterStatement,
 )
 from tamandua.index.context import procedure_context
 from tamandua.index.investigate import MAX_BYTES, MAX_LIMIT, MAX_QUESTION_CHARS, investigate_source
 from tamandua.index.reads import logical_statement_spans
+from tamandua.index.trace import variable_evidence
 from tamandua.mcp import server
 from tamandua.mcp.server import INVALID_PARAMS, TOOLS, handle, tool_specs
 
@@ -197,6 +198,112 @@ def test_a_named_routine_limits_a_variable_and_says_so() -> None:
     assert result["counts"]["uses"] == {"total": 1, "shown": 1}
 
 
+@pytest.mark.parametrize("question", [
+    "Where is pool%water used outside land_control?",
+    "Where is pool%water used outside of the subroutine land_control?",
+    "Which routines other than land_control use pool%water?",
+    "Which other routines than land_control use pool%water?",
+    "Except for `land_control`, where is pool%water used?",
+    "Where is pool%water used, but not in land_control?",
+    "Where is pool%water used apart from in land_control?",
+    "Is pool%water used by anything but land_control?",
+    "Where is pool%water used (land_control excluded)?",
+])
+def test_an_excluded_routine_never_becomes_the_scope(question) -> None:
+    payload = investigate_source(_index(), question)
+    result, = payload["results"]
+    assert payload["status"] == "partial" and "within" not in result
+    assert result["target"] == "pool%water" and "limited to" not in result["matched_by"]
+    assert [(row["name"], row["reason"]) for row in payload["unresolved"]] == [("land_control", "unsupported")]
+
+
+def test_exclusion_keeps_every_other_site() -> None:
+    writes = _sites(investigate_source(_index(), "Where is pool%water set outside land_control?"), "writes")
+    assert writes == ["land_control.f90:5", "soil_step.f90:20"]
+
+
+@pytest.mark.parametrize("question", [
+    "Where is pool%water used inside land_control?",
+    "How is pool%water used within the land_control routine?",
+    "Where does land_control use pool%water?",
+    "Why is pool%water not used in land_control?",
+    "Where is pool%water used but not set in land_control?",
+    "Is pool%water used outside the loop in land_control?",
+    "Where is pool%water used in land_control but not in soil_step?",
+    "Is pool%water used not in soil_step but in land_control?",
+])
+def test_a_positive_scope_still_limits(question) -> None:
+    payload = investigate_source(_index(), question)
+    assert "unresolved" not in payload
+    assert [row["within"] for row in payload["results"]] == ["land_control"]
+
+
+def test_exclusion_applies_to_lists_calls_variables_and_ordinary_names() -> None:
+    def ask(question):
+        payload = investigate_source(_index(), question)
+        return ([(row["target"], row.get("within")) for row in payload.get("results", [])],
+                {row["name"] for row in payload.get("unresolved", [])})
+
+    both = {"land_control", "soil_step"}
+    assert ask("Where is pool%water used outside land_control and soil_step?") == ([("pool%water", None)], both)
+    assert ask("Where is pool%water used, not in land_control or in soil_step?") == ([("pool%water", None)], both)
+    assert ask("Outside soil_step, land_control sets pool%water where?") == ([("pool%water", "land_control")], set())
+    assert ask("What does land_control call other than soil_step?") == ([("land_control", None)], {"soil_step"})
+    assert ask("Which routines besides land_control call soil_step?") == ([("soil_step", None)], {"land_control"})
+    assert ask("Where is pool%water set outside command?") == ([("pool%water", None)], {"command"})
+    assert ask("What does pool_read read other than pool%depth?") == ([("pool_read", None)], {"pool%depth"})
+    assert ask("What is outside land_control?") == ([], {"land_control"})
+
+
+@pytest.mark.parametrize("question, target", [
+    ("land_control uses pool%water. Where else is it used?", "pool%water"),
+    ("What other routines use pool%water, as land_control does?", "pool%water"),
+    ("land_control calls soil_step; who else calls it?", "soil_step"),
+])
+def test_asking_where_else_is_not_limited_to_the_routine_named(question, target) -> None:
+    payload = investigate_source(_index(), question)
+    result, = payload["results"]
+    assert result["target"] == target and "within" not in result
+    assert "not limited to land_control" in payload["notes"][0]
+
+
+@pytest.mark.parametrize("question", [
+    "Does command call soil_step?",
+    "Does the command routine ever call soil_step?",
+    "Is soil_step called from command?",
+    "Is soil_step called by the command subroutine?",
+    "Who calls soil_step from command?",
+    "Is there a path from command to soil_step?",
+])
+def test_an_ordinary_word_named_as_the_caller_is_kept(question) -> None:
+    payload = investigate_source(_index(), question)
+    result, = payload["results"]
+    assert (result["target"], result["within"]) == ("soil_step", "command")
+    # The chain is reported on its own. The direct callers in land_control are not offered as an answer.
+    assert "callers" in result["none_indexed"] and set(result["evidence"]) == {"paths"}
+    assert result["evidence"]["paths"] == [{"path": "main -> command -> land_control -> soil_step"}]
+    assert "No direct call from command to soil_step is indexed." in result["notes"]
+
+
+def test_an_ordinary_word_on_either_side_of_a_direct_call() -> None:
+    for question, called, caller in (("Does command call land_control?", "land_control", "command"),
+                                     ("Does main call command?", "command", "main"),
+                                     ("Is command called by main?", "command", "main")):
+        result, = investigate_source(_index(), question)["results"]
+        assert (result["target"], result["within"]) == (called, caller)
+        assert result["counts"]["callers"]["total"] == 1
+    result, = investigate_source(_index(), "What does command call?")["results"]
+    assert result["target"] == "command" and set(result["evidence"]) == {"callees"}
+
+
+def test_an_unclear_routine_word_in_a_call_question_is_partial() -> None:
+    for question in ("What calls soil_step during command processing?", "Which command calls soil_step?"):
+        payload = investigate_source(_index(), question)
+        assert payload["status"] == "partial" and [row["target"] for row in payload["results"]] == ["soil_step"]
+        gap, = payload["unresolved"]
+        assert gap["candidates"] == [{"target": "command", "task": "procedure"}]
+
+
 # ------------------------------------------- ambiguity, gaps, unsupported
 
 def test_a_component_under_two_records_is_ambiguous_not_chosen() -> None:
@@ -305,6 +412,32 @@ def test_one_line_in_two_sections_is_cited_twice_and_quoted_once() -> None:
     use = evidence["uses"][0]["sites"][0]
     assert use == {"at": "land_control.f90:5", "kind": ["assignment: pool%water"], "text_in": "writes"}
     assert evidence["writes"][0]["sites"][0]["text"] == "pool%water = pool%water + rain"
+
+
+def _copied(lines) -> SourceIndex:
+    index = _index()
+    for line in lines:
+        index.writers["pool%water"].append(f"pool_read:{line}")
+        index.writer_statements["pool%water"].append(WriterStatement("pool_read", line, "pool%water = pool%depth"))
+        index.copies["pool%water"].append(Copy("pool_read", line, "pool%water", "=", "pool%depth"))
+    return index
+
+
+@pytest.mark.parametrize("lines", [[20], [20, 21], list(range(20, 50))])
+def test_one_read_copied_in_several_places_keeps_every_copy(lines) -> None:
+    index = _copied(lines)
+    traced = [(row["at"], row["via"]["at"]) for row in variable_evidence(index, "pool%water")["possible_copy_inputs"]]
+    assert traced == [("pool_read.f90:9", f"pool_read.f90:{line}") for line in lines]
+    seen, offset = [], 0
+    while offset is not None:
+        result, = investigate_source(index, target="pool%water", task="variable", section="possible_copy_inputs",
+                                     offset=offset)["results"]
+        seen += [(site["at"], site["copied_at"]) for group in result["evidence"]["possible_copy_inputs"]
+                 for site in group["sites"]]
+        count = result["counts"]["possible_copy_inputs"]
+        assert count["total"] == len(lines)
+        offset = count.get("next_offset")
+    assert seen == traced
 
 
 def test_a_module_variable_cites_its_file_when_the_facts_give_one() -> None:

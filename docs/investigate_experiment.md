@@ -77,6 +77,14 @@ have no rows. That is not proof that something never happens.
 - When a question names one procedure and a variable or file, the sites are
   limited to that procedure. `rows_outside_within` counts the rest
   across all sections.
+- A name the question rules out ("outside et_pot", "other than", "but not in") is
+  never used as the limit. Leaving it out is not supported either, so nothing is
+  filtered, the name is listed under `unresolved`, and the status is `partial`.
+  "Where else" and "other routines" also lift the limit, with a note.
+- "Does surface call sq_daycn?" keeps `surface` as the caller although it is an
+  ordinary word. Direct calls are in `callers` and chains in `paths`. An indexed
+  routine name in a question about calls that is not clearly used as one makes
+  the reply `partial`.
 
 ## Limits on size and work
 
@@ -103,7 +111,7 @@ reply shows.
 | Where is aqu_d%rchrg set? | 1,911 | 5 of 5 | 405 | 2,192 (5) | 1,911 (1) |
 | Where is aqu_d%rchrg set and used? | 2,928 | 11 of 11 | 6,543 | 6,543 (1) | 2,928 (1) |
 | What calls aqu_1d_control? | 811 | 1 of 1 | 77 | 667 (2) | 811 (1) |
-| What does res_control call? | 1,748 | 6 of 14 | 187 | 2,714 (7) | 3,651 (2) |
+| What does res_control call? | 1,744 | 6 of 14 | 187 | 2,714 (7) | 3,647 (2) |
 | What calls open_output_file? | 2,056 | 8 of 625 | 26,128 | 28,674 (9) | 101,603 (32) |
 | Which routine reads aquifer.aqu? | 1,380 | 6 of 7 | 525 | 2,945 (7) | 1,997 (2) |
 | What writes aquifer_day.txt? | 1,144 | 4 of 4 | 351 | 1,739 (5) | 1,144 (1) |
@@ -133,6 +141,12 @@ fewer tokens or answers better. That needs a separate paired test.
   `swatplus-verify` when that matters.
 - `uses` counts source lines, so its totals can be lower than those of
   `trace_variable`, which counts each kind of use on a line.
+- `possible_copy_inputs` has one row for each read and later copy, so one read
+  line can appear more than once with a different `copied_at`.
+- In a question that is not about calls or paths, an ordinary word that names a
+  routine ("Does surface use bsn_cc%pet?") does not limit the sites. A note lists it.
+- Exclusions are recognised from fixed phrases. One worded another way can still be
+  read as a limit, so check `within` in the reply.
 - The facts store `module:line` for a module variable. The reply cites the file
   when other items of that module all come from one file.
 - Unit numbers, derived types and single source lines are handed to `unit_users`,
