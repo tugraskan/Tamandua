@@ -26,7 +26,7 @@ from tamandua.index.pinned import DEFAULT_LIMIT, PinnedSource, Unverifiable, pag
 from tamandua.index.switch_branches import (
     KINDS, Branch, Construct, _condition_of, _holds, constructs, describe, guarded, leaves, read_condition,
 )
-from tamandua.index.switches import REPORTED, UNCERTAIN, Evidence, _pointers, collect
+from tamandua.index.switches import REPORTED, UNCERTAIN, Evidence, _case, _pointers, collect
 
 DEFAULT_RECORD = "bsn_cc"
 INVENTORY_SECTIONS = ("switches", "unclassified", "excluded")
@@ -104,6 +104,15 @@ def options(pinned: PinnedSource, declared: dict[str, Any]) -> tuple[list[dict[s
 
 # --------------------------------------------------------------- one switch
 
+#: What a summary row keeps of a difference, beside its places.
+_SUMMARISED = ("difference", "value", "coverage", "known_values_without_a_case", "values_no_literal_case_selects")
+
+
+def _unresolved_values(branch: dict[str, Any]) -> list[str]:
+    """The values of one ``case`` that are not whole numbers."""
+    return [] if branch.get("default") else _case(branch["statement"])[1]
+
+
 class _Audited:
     """One field with its evidence, and everything both reports derive from it."""
 
@@ -131,17 +140,24 @@ class _Audited:
                 for leaf, negated in read_condition(text, row.get("local_path", self.path)).leaves():
                     if leaf.test:
                         yield {**leaf.test, "in": row["construct"], "negated": negated, "at": row["at"]}
-            else:
-                for test in row.get("tests", ()):  # do while: compared, but its branches are not worked out
-                    yield {**test, "in": row["construct"], "negated": False, "at": row["at"]}
 
     @property
     def named(self) -> list[dict[str, Any]]:
         """Comparisons that name one code. ``> 0`` names none."""
         return [row for row in self.comparisons if row["relation"] in ("==", "/=")]
 
+    def _unresolved(self) -> list[str]:
+        """Where the switch meets something other than a whole number, which may stand for any code."""
+        places = []
+        for row in self.evidence.observed:
+            if cases := [branch["at"] for branch in row.get("branches", ()) if _unresolved_values(branch)]:
+                places += cases
+            elif any(gap["gap"] == "value" and gap["at"] == row["at"] for gap in self.evidence.gaps):
+                places.append(row["at"])
+        return list(dict.fromkeys(places))
+
     def _differences(self) -> list[dict[str, Any]]:
-        evidence, rows = self.evidence, []
+        evidence, rows, unresolved = self.evidence, [], self._unresolved()
         named = {row["value"] for row in self.named}
         meanings: dict[int, list[dict[str, Any]]] = {}
         for row in self.options:
@@ -149,9 +165,12 @@ class _Audited:
         ranged = [row for row in self.comparisons if row["relation"] not in ("==", "/=")]
         for value, found in sorted(meanings.items()):
             if value not in named:
-                near = [row["at"] for row in ranged if _holds(row, value)]
+                near = [row["at"] for row in ranged if _holds(row, value) != row["negated"]]
                 rows.append({"difference": "documented_not_named_in_a_test", "value": value, "at": [found[0]["at"]],
                              "message": "No test names this code. It takes whatever path the other tests leave it.",
+                             **({"coverage": UNCERTAIN, "unresolved_at": unresolved, "message":
+                                 "No whole number in a test is this code, but a test that was not resolved may name it."}
+                                if unresolved else {}),
                              **({"in_range_at": near} if near else {})})
             if len(found) > 1:
                 rows.append({"difference": "described_more_than_once", "value": value,
@@ -173,10 +192,18 @@ class _Audited:
         for row in evidence.observed:
             if row.get("has_default") is False:
                 tests = [test for branch in row["branches"] for test in branch["tests"]]
-                rows.append({"difference": "select_without_default", "at": [row["at"]],
-                             "message": "A value without a case here selects no branch.",
-                             "known_values_without_a_case": sorted(
-                                 value for value in named | self.codes if not any(_holds(test, value) for test in tests))})
+                without = sorted(value for value in named | self.codes if not any(_holds(test, value) for test in tests))
+                found = {"difference": "select_without_default", "at": [row["at"]],
+                         "message": "A value without a case here selects no branch.",
+                         "known_values_without_a_case": without}
+                if open_cases := [{"at": branch["at"], "part": part} for branch in row["branches"]
+                                  for part in _unresolved_values(branch)]:
+                    # A named constant may be any of these values, so none is known to lack a case.
+                    found.update(coverage=UNCERTAIN, known_values_without_a_case=None,
+                                 values_no_literal_case_selects=without, unresolved_cases=open_cases,
+                                 message="A value without a case here selects no branch. Which values those are is not "
+                                         "known: a case is not a whole number.")
+                rows.append(found)
         return rows
 
     @property
@@ -218,7 +245,7 @@ class _Audited:
             "tested_in": {"routines": len(routines), "names": routines[:SHOWN]},
             "assigned": {"sites": len(evidence.assigned), "at": [row["at"] for row in evidence.assigned][:SHOWN]},
             "inputs": [{"file": row["file"], "at": row["at"]} for row in evidence.inputs[:SHOWN]],
-            "differences": [{key: row[key] for key in ("difference", "value", "known_values_without_a_case") if key in row}
+            "differences": [{key: row[key] for key in _SUMMARISED if key in row}
                             | {"sites": len(row["at"]), "at": row["at"][:SHOWN]} for row in self.differences],
             "other_uses": len(evidence.others),
             "unknowns": dict(sorted(Counter(gap["gap"] for gap in self.unknowns).items()))}
@@ -489,8 +516,11 @@ def _switch_text(row: dict[str, Any]) -> list[str]:
 def _difference_text(row: dict[str, Any]) -> str:
     value = f" {row['value']}" if "value" in row else ""
     without = row.get("known_values_without_a_case")
-    return (f"{row['difference']}{value}" + (f", no case for {', '.join(map(str, without))}" if without else "")
-            + f"  ({_sites(row)})")
+    note = f", no case for {', '.join(map(str, without))}" if without else ""
+    if row.get("coverage") == UNCERTAIN:
+        note = ", but a test that was not resolved may name it" if "value" in row else \
+            ", values without a case uncertain: a case was not resolved"
+    return f"{row['difference']}{value}{note}  ({_sites(row)})"
 
 
 def _detail_text(answer: dict[str, Any]) -> list[str]:

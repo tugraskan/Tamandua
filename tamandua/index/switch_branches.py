@@ -21,7 +21,7 @@ from tamandua.index.build import _LOGICAL_RE, _top_level, _unparenthesise, if_co
 from tamandua.index.context import _CONSTRUCT, ContextEvidence, ContextRegion, _classify
 from tamandua.index.names import PROCEDURE
 from tamandua.index.pinned import PinnedSource, Scope
-from tamandua.index.reads import _CALL, _IF, _IO, _LABEL, LogicalStatement, _assignment, _closing, _designator
+from tamandua.index.reads import _CALL, _DO_WHILE, _IF, _IO, _LABEL, LogicalStatement, _assignment, _closing, _designator
 from tamandua.index.switches import _bare, _branches, _case, _tests
 
 #: A run of whole numbers; ``None`` is an open end.
@@ -101,7 +101,12 @@ def read_condition(text: str, path: str) -> Condition:
 
 
 def _condition_of(statement: str) -> str | None:
-    return if_condition(_CONSTRUCT.sub("", _LABEL.sub("", statement)))
+    """What an ``if``, ``else if`` or ``do while`` tests; ``None`` for anything else."""
+    text = _CONSTRUCT.sub("", _LABEL.sub("", statement))
+    if loop := _DO_WHILE.match(text):
+        close = _closing(text, loop.end() - 1)
+        return None if close is None else text[loop.end():close]
+    return if_condition(text)
 
 
 # ------------------------------------------------------------------- values

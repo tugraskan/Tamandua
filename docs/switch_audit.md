@@ -47,7 +47,17 @@ used". An integer tested only with `<` or `>` would also be unclassified.
 
 Each switch row keeps these apart: the declared default, the options in the
 comment, each comparison with its relation, assignments, the input statement,
-differences, and unknowns.
+differences, and unknowns. A comparison under `.not.` is marked `negated`, in an
+`if` or a `do while` alike.
+
+When a `case` is not a whole number, such as `case (on)`, the missing default is
+still reported, but the values without a case are not known. The row then says
+`coverage: uncertain`, `known_values_without_a_case` is `null`,
+`unresolved_cases` cites each such case, and `values_no_literal_case_selects`
+lists the values that only the unresolved cases could take.
+`documented_not_named_in_a_test` is marked `uncertain` in the same way when any
+test of the switch was not resolved, with the places in `unresolved_at`. A
+named constant is not looked up.
 
 ## Reading a branch
 
@@ -143,7 +153,13 @@ decomposition branches at `hru_control.f90:388` and `:396`.
 | Sites found, against a separate text search of comment-free source | same lines for all 26 fields, including 47 for `cswat` and 49 for `gwflow` |
 | `switch` output for the 26 fields, before and after | byte-identical |
 | Branches compared with the source by eye | every one for `pet`, `gampt`, `nostress` and `crk`; for `cswat` a sample, not all 56 |
-| Full test suite | 899 passed, 1 skipped (`SWATPLUS_DATASELECTOR` not set) |
+| Audit and `switch` output on dev after the 28 December fixes below | byte-identical for the inventory (JSON and text) and for `--detail` and `switch` on `pet`, `gampt`, `nostress`, `crk`, `cswat`, `gwflow` and `nam1` |
+| Full test suite, 28 December 2026 | 908 passed, 1 skipped (`SWATPLUS_DATASELECTOR` not set) |
+
+An independent review found two wrong statements, both on made-up source and both
+fixed on 28 December: a value was said to have no case although a named constant
+might be it, and `do while (.not. (mode == 3))` was summarised as `== 3`.
+`in_range_at` also ignored `.not.`, and was fixed with them.
 
 The text search covers names written `bsn_cc%...`; renamed imports are covered by
 the tests. Times are medians of three runs on one Windows machine, including
@@ -170,7 +186,10 @@ commands add to the size.
   else is missed, and a line starting with one stray number is listed as unknown.
 - `switch` reads one option per line, so for `gampt` and `gwflow` it reports 1 as
   undocumented, and for `cswat` it finds no options. The audit reads them. `switch`
-  was kept as it was; use the audit for those three.
+  was kept as it was; use the audit for those three. It also still lists a value as
+  having no case when a `case` is a named constant.
+- `negated` counts `.not.` only. `(mode == 3) .eqv. .false.` is summarised as `== 3`;
+  `enters_when` leaves it open.
 - Terms are treated as independent. `x .and. .not. x` is not seen to be impossible,
   and the switch is assumed not to change between a test and a nested one.
 - Not worked out, and listed under `unknowns`: `do while`, a `select` on an

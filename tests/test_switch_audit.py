@@ -232,6 +232,80 @@ def test_a_threshold_is_not_a_code_and_missing_comments_are_not_differences(tree
         ("said_unused_but_read", ["ctl_module.f90:17", "work.f90:22"])]
 
 
+NO_PICK = "      subroutine pick\n      end subroutine pick\n"
+
+
+def routine(*lines: str) -> str:
+    return "\n".join(["      subroutine work (x)", "        use ctl_module", "        implicit none",
+                      "        real, intent (inout) :: x", "        integer, parameter :: on = 1",
+                      *(f"        {line}" for line in lines), "      end subroutine work", ""])
+
+
+def differences(found, name):
+    return [row for row in found["differences"] if row["difference"] == name]
+
+
+@requires_corpus
+@pytest.mark.parametrize("case", ["on", "on:5", "7, on"])
+def test_a_case_that_is_not_a_number_leaves_missing_values_uncertain(tmp_path, case):
+    work = routine("select case (ctl%mode)", "case (0)", "  x = 0.", f"case ({case})", "  x = 1.", "end select",
+                   # Beside it, a select whose cases are all numbers still says what it leaves out.
+                   "select case (ctl%mode)", "case (0)", "  x = 2.", "end select")
+    built = build(tmp_path / "a", work=work, pick=NO_PICK)
+    found = detail(built, "mode")
+    unsure, sure = differences(found, "select_without_default")
+    beyond = [7] if "7" in case else []
+    assert (unsure["at"], unsure["coverage"], unsure["known_values_without_a_case"]) == (["work.f90:6"], "uncertain", None)
+    assert unsure["values_no_literal_case_selects"] == [1]
+    assert unsure["unresolved_cases"] == [{"at": "work.f90:9", "part": case.rpartition(", ")[2]}]
+    assert "coverage" not in sure and sure["known_values_without_a_case"] == [1, *beyond]
+    unnamed, = differences(found, "documented_not_named_in_a_test")
+    assert (unnamed["value"], unnamed["coverage"], unnamed["unresolved_at"]) == (1, "uncertain", ["work.f90:9"])
+    text = as_text(audit(built, "mode"))
+    first, second = (line for line in text.splitlines() if "select_without_default" in line)
+    assert "no case for" not in first and "uncertain" in first and "no case for 1" in second
+
+
+@requires_corpus
+@pytest.mark.parametrize("default", [False, True])
+def test_numbered_cases_alone_are_not_uncertain(tmp_path, default):
+    work = routine("select case (ctl%mode)", "case (0)", "  x = 0.", *["case default", "  x = 1."] * default, "end select")
+    found = audit(build(tmp_path / "a", work=work, pick=NO_PICK), "mode")["switches"][0]
+    assert [row["known_values_without_a_case"] for row in differences(found, "select_without_default")] == (
+        [] if default else [[1]])
+    assert not any("coverage" in row for row in found["differences"])
+
+
+@requires_corpus
+@pytest.mark.parametrize("line, at", [
+    ("if (ctl%mode == on) x = 1.", ["work.f90:7"]), ("do while (ctl%mode == on)", ["work.f90:7"]),
+    ("if (x == on) x = 1.", None)])  # The constant is there, but not compared with the switch.
+def test_a_constant_in_a_test_may_name_a_documented_code(tmp_path, line, at):
+    work = routine("if (ctl%mode == 0) x = 0.", line, *["  x = 2.", "end do"] * line.startswith("do"))
+    row, = differences(detail(build(tmp_path / "a", work=work, pick=NO_PICK), "mode"), "documented_not_named_in_a_test")
+    assert (row["value"], row.get("unresolved_at")) == (1, at) and (row.get("coverage") == "uncertain") == bool(at)
+
+
+@requires_corpus
+def test_a_loop_condition_keeps_its_negation(tmp_path):
+    loops = ("do while (ctl%mode == 3)", "do while (.not. (ctl%mode == 3))", "do while (.not. (.not. ctl%mode == 4))",
+             "do while (x > 0. .and. .not. (ctl%mode > 0))", "wait: do while (.not. ctl%mode == 5)")
+    work = routine(*(line for loop in loops for line in (
+        loop, "  x = 1.", "end do wait" if loop.startswith("wait") else "end do")))
+    built = build(tmp_path / "a", work=work, pick=NO_PICK)
+    row = audit(built, "mode")["switches"][0]
+    assert {(test["at"][0], test["relation"], test["value"], test.get("negated", False)) for test in row["tests"]} == {
+        ("work.f90:6", "==", 3, False), ("work.f90:9", "==", 3, True), ("work.f90:12", "==", 4, False),
+        ("work.f90:15", ">", 0, True), ("work.f90:18", "==", 5, True)}
+    text = as_text(audit(built, "mode"))
+    assert "do while: == 3  x1  (work.f90:6)" in text and "do while: not == 3  x1  (work.f90:9)" in text
+    # Still no branches, and `.not. > 0` takes in 0 but not 1.
+    found = detail(built, "mode")
+    assert found["branches"] == [] and [gap["gap"] for gap in found["unknowns"]] == ["unsupported_construct"] * 5
+    assert {row["value"]: row.get("in_range_at") for row in differences(found, "documented_not_named_in_a_test")} == {
+        0: ["work.f90:15"], 1: None}
+
+
 @requires_corpus
 def test_a_subset_keeps_source_order_and_a_wrong_name_is_refused(tree):
     found = audit(tree, "modes", "CTL%mode")
