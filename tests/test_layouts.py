@@ -468,8 +468,9 @@ def test_bundled_soils_have_a_layer_record_per_soil(bundled) -> None:
 
 
 def test_bundled_plants_are_read_two_ways(bundled) -> None:
-    roles = sorted(r.role for r in file_layout(bundled, "plants.plt").records)
-    assert roles == ["alternative", "main"]
+    records = file_layout(bundled, "plants.plt").records
+    assert sorted((r.role, len(r.columns)) for r in records) == [("alternative", 56), ("main", 57)]
+    assert all(r.buffered is None for r in records)
 
 
 def test_bundled_count_line_is_preamble_not_the_table_schema(bundled) -> None:

@@ -395,7 +395,7 @@ def test_references_land_on_the_source_column(index) -> None:
 
 
 def test_json_carries_references_on_every_column(index) -> None:
-    assert LAYOUT_FORMAT == "2"
+    assert LAYOUT_FORMAT == "3"
     layout = layout_json(file_layout(index, "hru-data.hru"))
     columns = layout["records"][0]["columns"]
     assert all("references" in column for column in columns)

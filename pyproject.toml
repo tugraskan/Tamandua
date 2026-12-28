@@ -37,6 +37,14 @@ swatplus-mcp = "tamandua.mcp.server:main"
 # Column layouts of the input files, derived from a facts file (default: the
 # bundled one), so a consumer can build its schema from the source.
 swatplus-layouts = "tamandua.index.layouts_cli:main"
+# What overloaded operators do to whole records, field by field, as a report.
+swatplus-operators = "tamandua.index.operator_report:main"
+# Which WRITE item fills a printed output column, optionally against a real file.
+swatplus-columns = "tamandua.index.output_columns_cli:main"
+# What changed between two SWAT+ versions, from two facts files.
+swatplus-compare = "tamandua.index.compare_cli:main"
+# Check one call claim, switch, parameter or pool against pinned source.
+swatplus-verify = "tamandua.index.verify_cli:main"
 
 [tool.hatch.version]
 path = "tamandua/__init__.py"

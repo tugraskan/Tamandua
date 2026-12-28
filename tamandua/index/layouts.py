@@ -37,16 +37,17 @@ from the bundled snapshot, so it needs neither the parser nor a checkout.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
-from tamandua.index.build import Field, IOUse, Procedure, SourceIndex, path_prefixes
+from tamandua.index.build import Field, IOUse, ModuleVariable, Procedure, SourceIndex, path_prefixes
 
 #: Bumped whenever the JSON shape changes, independent of the facts format.
 #: Format 2 adds ``references`` to columns: the row of another file a column's
 #: value names, with the comparison that shows it.
-LAYOUT_FORMAT = "2"
+#: Format 3 attaches source-derived retry conditions to buffered records.
+LAYOUT_FORMAT = "3"
 
 _TYPE_RE = re.compile(r"^\s*(?:type|class)\s*\(\s*(\w+)\s*\)", re.IGNORECASE)
 _DIMENSION_RE = re.compile(r"\bdimension\s*\(", re.IGNORECASE)
@@ -119,6 +120,7 @@ class Record:
     #: Fields that could not be expanded, with why. Non-empty means the column
     #: list is incomplete, so a consumer must not treat it as the whole record.
     unresolved: list[str] = field(default_factory=list)
+    buffered: dict[str, Any] | None = None
 
     @property
     def complete(self) -> bool:
@@ -246,10 +248,15 @@ class _Entity:
     declared_at: str | None
 
 
+# A pinned source query can resolve renamed imports before expanding the record.
+_ModuleLookup = Callable[[str], ModuleVariable | None]
+
+
 class _Resolver:
     """Expand one procedure's read fields into columns."""
 
-    def __init__(self, index: SourceIndex, proc: Procedure):
+    def __init__(self, index: SourceIndex, proc: Procedure, lookup: _ModuleLookup | None = None):
+        self.lookup = lookup
         self.index = index
         self.proc = proc
         self.problems: list[str] = []
@@ -262,7 +269,7 @@ class _Resolver:
             return int(text)
         # A named constant: `dimension(mlyr)` with `integer, parameter ::
         # mlyr = 10` in a module the procedure can see.
-        for variable in self.index.module_variables_named(text):
+        for variable in self._module_variables(text):
             if variable.is_parameter and variable.initial and \
                     re.fullmatch(r"[+-]?\d+", variable.initial.strip()):
                 return int(variable.initial.strip())
@@ -292,6 +299,12 @@ class _Resolver:
 
     # -- names
 
+    def _module_variables(self, name: str) -> list[ModuleVariable]:
+        if self.lookup is None:
+            return self.index.module_variables_named(name)
+        variable = self.lookup(name)
+        return [variable] if variable else []
+
     def _root(self, name: str) -> _Entity | None:
         wanted = name.lower()
         for item in [*self.proc.arguments, *self.proc.locals]:
@@ -299,7 +312,7 @@ class _Resolver:
                 return _Entity(item.name, item.vartype, item.declaration,
                                item.units, item.description,
                                f"{_location_name(self.proc)}:{item.line}")
-        candidates = self.index.module_variables_named(wanted)
+        candidates = self._module_variables(wanted)
         if len(candidates) > 1:
             # 15 names are declared in more than one module; the procedure's
             # own `use` statements say which one it means.
@@ -485,7 +498,7 @@ def _loops(index: SourceIndex, proc: Procedure, line: int) -> list[str] | None:
 
 
 def _procedure_records(
-    index: SourceIndex, proc: Procedure, uses: list[IOUse],
+    index: SourceIndex, proc: Procedure, uses: list[IOUse], lookup: _ModuleLookup | None = None,
 ) -> tuple[list[PreambleLine], list[Record]]:
     """Preamble and records one procedure reads from one file."""
     uses = sorted(uses, key=lambda use: use.line)
@@ -497,7 +510,10 @@ def _procedure_records(
         reads = [use for use in reads if use.line > rewinds[-1]]
     backspaces = [use.line for use in uses if use.op == "backspace"]
 
-    resolver = _Resolver(index, proc)
+    resolver = _Resolver(index, proc, lookup)
+    # Expand the internal target at the physical read. The retry consumes
+    # the same text and never advances the file to another row.
+    reads = [replace(use, fields=(use.buffered["target"],)) if use.buffered else use for use in reads]
     resolved = [(use, *resolver.read(use)) for use in reads]
 
     def is_probe(position: int) -> bool:
@@ -563,10 +579,16 @@ def _procedure_records(
 
     records: list[Record] = []
     for (use, columns, problems), loops in zip(data, loop_lists):
+        if use.buffered:
+            retry = use.buffered["retry"]
+            start, added = retry["insert_after"], len(retry["defaults"])
+            if (len(columns) != retry["width"] + added or any(c.repeat for c in columns)
+                    or not all((c.vartype or "").lower().startswith("real") for c in columns[start:start + added])):
+                problems.append("Buffered retry does not match the expanded record")
         records.append(Record(
             role="", procedure=proc.name,
             at=f"{_location_name(proc)}:{use.line}",
-            loops=loops or [], columns=columns, unresolved=problems,
+            loops=loops or [], columns=columns, unresolved=problems, buffered=use.buffered,
         ))
     if not records:
         return preamble, []
@@ -1150,6 +1172,7 @@ def layout_json(layout: FileLayout) -> dict[str, Any]:
                 "at": record.at,
                 "loops": record.loops,
                 "complete": record.complete,
+                **({"buffered": record.buffered} if record.buffered else {}),
                 "unresolved": record.unresolved,
                 "columns": [
                     _column_json(position, column)
