@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import re
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -204,6 +205,23 @@ def _pointers(pinned: PinnedSource, path: str, declared_at: str, inputs: list[di
                              "watch": [{"at": row["at"], "procedure": row["procedure"]} for row in observed]}}
 
 
+@dataclass
+class Evidence:
+    """Everything found about one switch, before paging. ``switch_audit`` shares it."""
+
+    target: Binding
+    declared: dict[str, Any]
+    default: dict[str, Any]
+    documented: list[dict[str, Any]]
+    observed: list[dict[str, Any]]
+    #: ``(test, where)`` for each comparison with an integer literal.
+    literal: list[tuple[dict[str, Any], str]]
+    others: list[dict[str, Any]]
+    assigned: list[dict[str, Any]]
+    inputs: list[dict[str, Any]]
+    gaps: list[dict[str, Any]]
+
+
 def switch_report(index: SourceIndex, source: PinnedSource | Path | str | None, variable: str = DEFAULT_SWITCH, *,
                   module: str = "", section: str = "", offset: int = 0, limit: int = DEFAULT_LIMIT) -> dict[str, Any]:
     """Default, documented options and observed tests of one switch, kept apart."""
@@ -219,11 +237,42 @@ def switch_report(index: SourceIndex, source: PinnedSource | Path | str | None, 
         pinned = PinnedSource.open(index, source)
         if not index.reads_indexed:
             raise Unverifiable("facts_without_reads", "These facts carry no reads; the RHS sidecar is missing.")
-        target, row = _target(pinned, path, module)
-        head["module"] = target.owner
+        found = collect(pinned, path, module)
+        head["module"] = found.target.owner
     except Unverifiable as problem:
         return {**head, "status": UNCERTAIN, **problem.json(), **tail}
 
+    default, literal, declared_at = found.default, found.literal, found.declared["at"]
+    differences: list[dict[str, Any]] = []
+    codes = {item["value"]: item for item in found.documented}
+    for value, item in codes.items():
+        if not any(_covers(test, value) for test, _ in literal):
+            differences.append({"difference": "documented_not_tested", "value": value, "at": [item["at"]]})
+    for value in sorted({test["value"] for test, _ in literal if "value" in test} - set(codes)):
+        differences.append({"difference": "tested_not_documented", "value": value, "at": [
+            at for test, at in literal if test.get("value") == value]})
+    if default["value"] is not None and found.documented and default["value"] not in codes:
+        differences.append({"difference": "default_not_documented", "value": default["value"], "at": [declared_at]})
+    for entry in found.observed:
+        if entry.get("has_default") is False:
+            named = [test for branch in entry["branches"] for test in branch["tests"]]
+            unhandled = sorted({value for value in {*codes, *(test["value"] for test, _ in literal if "value" in test)}
+                                if not any(_covers(test, value) for test in named)})
+            differences.append({"difference": "select_without_default", "at": [entry["at"]],
+                                "message": "Any value without a case here selects no branch.",
+                                "values_seen_elsewhere_without_a_case": unhandled})
+    if not found.documented:
+        found.gaps.append({"gap": "documentation", "at": declared_at, "message": "No coded options in the comment."})
+
+    sections = {"documented": found.documented, "observed": found.observed, "differences": differences,
+                "other_uses": found.others, "assigned": found.assigned, "inputs": found.inputs, "gaps": found.gaps}
+    return {**head, "status": REPORTED, "default": default, **paged(sections, section, offset, limit),
+            "pointers": _pointers(pinned, path, declared_at, found.inputs, found.observed), **tail}
+
+def collect(pinned: PinnedSource, path: str, module: str = "") -> Evidence:
+    """Gather the evidence for one switch. Raises ``Unverifiable`` when it has no single declaration."""
+    index = pinned.index
+    target, row = _target(pinned, path, module)
     gaps: list[dict[str, Any]] = [
         {"gap": "configured_value", "message": "The value a dataset sets is not in the source. Ask DataSelector."},
         {"gap": "executed_branch", "message": "No branch here is shown to have run. Ask Investigator."}]
@@ -331,28 +380,4 @@ def switch_report(index: SourceIndex, source: PinnedSource | Path | str | None, 
                 {**alias, **extra, **pinned.evidence(scope, item)}
                 for item in scope.statements if item.line == int(number))
 
-    differences: list[dict[str, Any]] = []
-    codes = {item["value"]: item for item in documented}
-    for value, item in codes.items():
-        if not any(_covers(test, value) for test, _ in literal):
-            differences.append({"difference": "documented_not_tested", "value": value, "at": [item["at"]]})
-    for value in sorted({test["value"] for test, _ in literal if "value" in test} - set(codes)):
-        differences.append({"difference": "tested_not_documented", "value": value, "at": [
-            at for test, at in literal if test.get("value") == value]})
-    if default["value"] is not None and documented and default["value"] not in codes:
-        differences.append({"difference": "default_not_documented", "value": default["value"], "at": [row["at"]]})
-    for entry in observed:
-        if entry.get("has_default") is False:
-            named = [test for branch in entry["branches"] for test in branch["tests"]]
-            unhandled = sorted({value for value in {*codes, *(test["value"] for test, _ in literal if "value" in test)}
-                                if not any(_covers(test, value) for test in named)})
-            differences.append({"difference": "select_without_default", "at": [entry["at"]],
-                                "message": "Any value without a case here selects no branch.",
-                                "values_seen_elsewhere_without_a_case": unhandled})
-    if not documented:
-        gaps.append({"gap": "documentation", "at": row["at"], "message": "No coded options in the comment."})
-
-    sections = {"documented": documented, "observed": observed, "differences": differences, "other_uses": others,
-                "assigned": assigned, "inputs": inputs, "gaps": gaps}
-    return {**head, "status": REPORTED, "default": default, **paged(sections, section, offset, limit),
-            "pointers": _pointers(pinned, path, row["at"], inputs, observed), **tail}
+    return Evidence(target, row, default, documented, observed, literal, others, assigned, inputs, gaps)
