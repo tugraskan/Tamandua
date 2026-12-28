@@ -439,6 +439,90 @@ end subroutine normalize_print
         assert loaded.writers_of(path) == []
 
 
+NESTED = """\
+subroutine nested_targets(v)
+  integer :: a(3), b(3), i, odd (3)
+  type (thing), pointer :: p(:)
+  real :: flag = merge(1., 2., .true.)
+  a(max(i, 1)) = 7
+  ob(near(i))%flo(ob(i)%day_cur, :) = 0.
+  ob(near(i))%name = "a(b(1)) = 2"
+  if (ob(i)%n > 0) ob(near(i))%n = 4
+  a (i) = 1
+  a(merge(1, 2, i == 1)) = 8
+  a(1) = 2; a(b(2)) = 3
+  a(1) = 4; a(2) = 5
+20 a(b(3)) = 6
+  p(size(a(b(1):)))%next => q
+  ob(near(i))%flo(near(i), &
+     1) = 9.
+  if (a(b(1)) == 3) call use_it(a(b(2)), key=b(b(1)))
+  do i = b(b(1)), 3
+    i_exist = 0
+  end do
+  write (*, fmt=c(b(1))) a(b(1))
+contains
+  subroutine inner_target
+    b(b(b(1))) = 1
+  end subroutine inner_target
+end subroutine nested_targets
+"""
+
+
+@requires_corpus
+def test_every_form_of_target_is_a_writer_once(fake_source, tmp_path) -> None:
+    (fake_source / "nested_targets.f90").write_text(NESTED, encoding="utf-8")
+    index = build_source_index(fake_source, Path(CORPUS) if CORPUS else None)
+    facts = save_snapshot(index, tmp_path / FACTS_NAME)
+    save_rhs(index, tmp_path / RHS_NAME)
+    loaded = load_snapshot(facts)
+
+    def sites(path: str) -> list[int]:
+        found = sorted(int(site.rpartition(":")[2]) for site in loaded.writers.get(path, ())
+                       if site.startswith("nested_targets:"))
+        assert found == sorted(item.line for item in loaded.writer_statements.get(path, ())
+                               if item.procedure == "nested_targets")
+        return found
+
+    assert sites("a") == [5, 9, 10, 11, 11, 12, 12, 13]
+    assert sites("ob%flo") == [6, 15] and sites("ob%name") == [7]
+    assert sites("ob%n") == [8] and sites("p%next") == [14]
+    assert loaded.writers_of("b") == ["inner_target:24"]
+    # A test, an argument, a bound, a keyword, text and a declaration set nothing.
+    for path in ("ob", "ob%day_cur", "near", "key", "fmt", "c", "flag", "odd", "q", "merge"):
+        assert loaded.writers_of(path) == [], path
+    statements = {(item.line, item.raw) for item in loaded.writer_statements["a"]}
+    assert {(5, "a(max(i, 1)) = 7"), (11, "a(b(2)) = 3"), (13, "20 a(b(3)) = 6")} <= statements
+    rows = t_writers(loaded, "ob%flo")
+    assert "coverage_note" not in rows
+    assert [row["expression"].replace(" ", "") for row in rows["assignments"]] == [
+        "ob(near(i))%flo(near(i),1)=9.", "ob(near(i))%flo(ob(i)%day_cur,:)=0."]
+
+
+@requires_corpus
+def test_a_continuation_mark_in_fixed_form_is_not_a_label(fake_source) -> None:
+    (fake_source / "old_form.f").write_text(
+        "      subroutine old_form\n      call go(b,\n     1 a(b(1)) = 5)\n      a(b(2)) = 6\n      end subroutine\n",
+        encoding="utf-8")
+    index = build_source_index(fake_source, Path(CORPUS) if CORPUS else None)
+    assert [site for site in index.writers_of("a") if site.startswith("old_form")] == ["old_form:4"]
+
+
+@requires_corpus
+def test_a_cache_without_nested_targets_is_not_current(fake_source, tmp_path) -> None:
+    index = build_source_index(fake_source, Path(CORPUS) if CORPUS else None)
+    facts = save_snapshot(index, tmp_path / FACTS_NAME)
+    corpus = Path(CORPUS) if CORPUS else None
+    assert index_is_current(facts, fake_source, corpus)
+    payload = json.loads(facts.read_text(encoding="utf-8"))
+    payload["index_format"] = payload["provenance"]["format_version"] = "11"
+    facts.write_text(json.dumps(payload), encoding="utf-8")
+    assert not index_is_current(facts, fake_source, corpus)
+    # Still readable, but every writers answer says what may be missing.
+    note = t_writers(load_snapshot(facts), "db_mx%aqudb")["coverage_note"]
+    assert "brackets inside a subscript" in note and "logical IF" not in note and "swatplus-build" in note
+
+
 @requires_corpus
 def test_context_at_round_trips_in_base_facts(fake_source, tmp_path) -> None:
     source = fake_source / "context_demo.f90"

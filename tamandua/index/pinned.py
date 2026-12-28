@@ -28,6 +28,12 @@ from tamandua.index.reads import _LABEL, LogicalStatement, logical_statement_spa
 
 DEFAULT_LIMIT, MAX_LIMIT = 20, 500
 
+#: A name after the word that opens a routine or a module, on a continued line too. It is only looked at, not
+#: taken, so a comment ending in `program` does not hide the `subroutine name` after it.
+_NAMED_NEXT = r"(?=(?:\s|&|![^\n]*\n)+([a-z_]\w*))"
+_ROUTINE = re.compile(r"\b(?:subroutine|function|program)" + _NAMED_NEXT)
+_MODULE = re.compile(r"\bmodule" + _NAMED_NEXT)
+
 
 class Unverifiable(Exception):
     """Something needed as evidence is missing, stale or ambiguous."""
@@ -74,7 +80,10 @@ class PinnedSource:
     prefix: str = ""
     _statements: dict[str, list[LogicalStatement]] = field(default_factory=dict)
     _definitions: dict[str, list[str]] = field(default_factory=dict)
+    _defined: dict[str, list[tuple[str, int]]] = field(default_factory=dict)
     _scopes: dict[str, Scope] = field(default_factory=dict)
+    #: What other modules worked out from this source and index alone, by the class that holds it.
+    shared: dict[type, Any] = field(default_factory=dict, repr=False, compare=False)
 
     @classmethod
     def open(cls, index: SourceIndex, source: "PinnedSource | Path | str | None") -> "PinnedSource":
@@ -122,6 +131,24 @@ class PinnedSource:
     def _folded(self) -> dict[str, str]:
         return {name: text.casefold() for name, text in self.files.items()}
 
+    def _files_with(self, pattern: re.Pattern[str]) -> dict[str, list[str]]:
+        """The files holding each name ``pattern`` finds, in order."""
+        found: dict[str, list[str]] = {}
+        for file, text in self._folded.items():
+            for name in dict.fromkeys(pattern.findall(text)):
+                found.setdefault(name, []).append(file)
+        return found
+
+    @cached_property
+    def _routine_files(self) -> dict[str, list[str]]:
+        """Where a routine of each name can be defined. Comments and END lines are still in it."""
+        return self._files_with(_ROUTINE)
+
+    @cached_property
+    def module_files(self) -> dict[str, list[str]]:
+        """Where a module of each name can be defined, in the same way."""
+        return self._files_with(_MODULE)
+
     def file(self, name: str) -> str | None:
         """The one file read that ``name`` means, or ``None``."""
         wanted = name.replace("\\", "/").casefold()
@@ -144,21 +171,23 @@ class PinnedSource:
         """Where a routine of this name is defined, interface bodies left out."""
         wanted = name.casefold()
         if wanted not in self._definitions:
-            found = []
-            for file, text in self._folded.items():
-                if wanted not in text:
-                    continue
-                inside = 0
-                for item in self.statements(file):
-                    code = _LABEL.sub("", item.text)
-                    if _END_INTERFACE.match(code):
-                        inside = max(0, inside - 1)
-                    elif _INTERFACE.match(code):
-                        inside += 1
-                    elif not inside and (match := _DEFINITION.match(code)) and match.group(2).casefold() == wanted:
-                        found.append(f"{file}:{item.line}")
-            self._definitions[wanted] = found
+            self._definitions[wanted] = [f"{file}:{line}" for file in self._routine_files.get(wanted, ())
+                                         for name, line in self._defined_in(file) if name == wanted]
         return self._definitions[wanted]
+
+    def _defined_in(self, file: str) -> list[tuple[str, int]]:
+        if file not in self._defined:
+            found, inside = [], 0
+            for item in self.statements(file):
+                code = _LABEL.sub("", item.text)
+                if _END_INTERFACE.match(code):
+                    inside = max(0, inside - 1)
+                elif _INTERFACE.match(code):
+                    inside += 1
+                elif not inside and (match := _DEFINITION.match(code)):
+                    found.append((match.group(2).casefold(), item.line))
+            self._defined[file] = found
+        return self._defined[file]
 
     def scope(self, name: str) -> Scope:
         key = name.strip().lower()

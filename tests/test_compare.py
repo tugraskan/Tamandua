@@ -130,7 +130,7 @@ def test_a_version_compared_with_itself_has_no_changes():
     assert report["writers"]["summary"]["matched_same_line"] > 20_000
     assert report["guards"]["changes"] == report["guards"]["calls"] == []
     assert any("one version compared with itself" in note for note in report["comparability"]["notes"])
-    assert report["old"]["source_commit"] and report["old"]["parser_commit"] and report["old"]["index_format"] == "11"
+    assert report["old"]["source_commit"] and report["old"]["parser_commit"] and report["old"]["index_format"] == "12"
 
 
 # ------------------------------------------------------------------ inputs
@@ -618,6 +618,7 @@ def test_facts_from_different_parsers_are_refused_unless_allowed():
 
 
 @pytest.mark.parametrize("version, compared", [
+    ("11", dict.fromkeys(SECTIONS, PARTIAL)),
     ("8", {"inputs": PARTIAL, "writers": PARTIAL, "guards": PARTIAL, "operators": NOT_COMPARED}),
     ("7", {"inputs": PARTIAL, "writers": PARTIAL, "guards": NOT_COMPARED, "operators": NOT_COMPARED}),
     ("6", {"inputs": PARTIAL, "writers": NOT_COMPARED, "guards": NOT_COMPARED, "operators": NOT_COMPARED}),
@@ -632,6 +633,14 @@ def test_older_facts_compare_only_what_they_hold(version, compared):
     assert {name: item["status"] for name, item in found.items()} == compared
     assert all((report[name] is None) == (status == NOT_COMPARED) for name, status in compared.items())
     assert all(item["reasons"] for item in found.values())
+
+
+def test_writers_left_out_of_older_facts_are_given_as_a_reason():
+    old, new = release(PEST), release(PEST)
+    reasons = lambda: " ".join(compare_indexes(old, new)["comparability"]["sections"]["writers"]["reasons"])
+    assert "brackets inside a subscript" not in reasons()
+    old.provenance = replace(old.provenance, format_version="11")
+    assert "brackets inside a subscript need" in reasons()
 
 
 def test_facts_without_statements_do_not_say_nothing_changed():

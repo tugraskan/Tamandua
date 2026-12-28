@@ -370,6 +370,9 @@ def follow_call(index: SourceIndex, source: PinnedSource | Path | str | None, ca
 
     gaps: list[dict[str, Any]] = [{"gap": "balance", "message": "Whether anything balances needs a run: one HRU, one "
                                    "period. Ask Investigator."}]
+    if index.provenance.writers_missing:
+        gaps.append({"gap": "old_facts", "message": f"These facts omit {index.provenance.writers_missing}. Rebuild them "
+                     "with swatplus-build."})
     calls: list[dict[str, Any]] = []
     #: What the followed value is called inside the routine.
     inside: dict[str, set[str]] = {}

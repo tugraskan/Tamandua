@@ -131403,7 +131403,7 @@
    }
   ]
  },
- "index_format": "11",
+ "index_format": "12",
  "io": [
   {
    "fields": [
@@ -385921,8 +385921,8 @@
  ],
  "provenance": {
   "compile_status": "not_checked",
-  "format_version": "11",
-  "generated_at": "2026-12-24T15:02:53Z",
+  "format_version": "12",
+  "generated_at": "2026-12-28T20:20:06Z",
   "parser_commit": "110c2a24fd584b181e15cec8e3eeb9233c0945ad",
   "source_commit": "de210d64db4f1d75e110bd6af33ea9c333d27b8a",
   "source_describe": "62.0.0",
@@ -459696,7 +459696,8 @@
   "dfn_sum": [
    "hyd_connect:60",
    "hyd_connect:211",
-   "hyd_connect:411"
+   "hyd_connect:411",
+   "hyd_connect:461"
   ],
   "dhi": [
    "pl_seed_gro:56"
@@ -461489,6 +461490,18 @@
   "gw_canl_div_info%width": [
    "gwflow_read:1237"
   ],
+  "gw_canl_info%cells": [
+   "gwflow_read:1348"
+  ],
+  "gw_canl_info%elev": [
+   "gwflow_read:1350"
+  ],
+  "gw_canl_info%hydc": [
+   "gwflow_read:1351"
+  ],
+  "gw_canl_info%leng": [
+   "gwflow_read:1349"
+  ],
   "gw_canl_info%ncon": [
    "gwflow_read:1270",
    "gwflow_read:1280",
@@ -461522,7 +461535,8 @@
    "gwflow_read:1337"
   ],
   "gw_cell_chan_flag": [
-   "gwflow_read:2262"
+   "gwflow_read:2262",
+   "gwflow_read:2264"
   ],
   "gw_cell_chan_time": [
    "gwflow_lateral:225",
@@ -461558,8 +461572,21 @@
   "gw_chan_id": [
    "gwflow_chan_read:67"
   ],
+  "gw_chan_info%cells": [
+   "gwflow_read:802"
+  ],
+  "gw_chan_info%dpzn": [
+   "gwflow_read:808"
+  ],
+  "gw_chan_info%elev": [
+   "gwflow_read:804"
+  ],
   "gw_chan_info%hydc": [
-   "cal_parm_select:1094"
+   "cal_parm_select:1094",
+   "gwflow_read:805"
+  ],
+  "gw_chan_info%leng": [
+   "gwflow_read:803"
   ],
   "gw_chan_info%ncon": [
    "gwflow_read:786",
@@ -461567,7 +461594,8 @@
    "gwflow_read:801"
   ],
   "gw_chan_info%thck": [
-   "cal_parm_select:1101"
+   "cal_parm_select:1101",
+   "gwflow_read:806"
   ],
   "gw_chan_k": [
    "gwflow_read:628",
@@ -461632,6 +461660,19 @@
   ],
   "gw_fp_k": [
    "cal_parm_select:1087"
+  ],
+  "gw_fpln_info%area": [
+   "gwflow_read:1195"
+  ],
+  "gw_fpln_info%cells": [
+   "gwflow_read:1193"
+  ],
+  "gw_fpln_info%hydc": [
+   "gwflow_read:1194"
+  ],
+  "gw_fpln_info%mtch": [
+   "gwflow_read:1196",
+   "gwflow_read:1199"
   ],
   "gw_fpln_info%ncon": [
    "gwflow_read:1179",
@@ -462766,6 +462807,12 @@
   "gw_pond_info%bed_k": [
    "cal_parm_select:1119"
   ],
+  "gw_pond_info%cells": [
+   "gwflow_read:1982"
+  ],
+  "gw_pond_info%conn_area": [
+   "gwflow_read:1983"
+  ],
   "gw_pond_info%div": [
    "gwflow_pond:60"
   ],
@@ -462849,13 +462896,28 @@
    "gwflow_read:1847",
    "gwflow_rech:60"
   ],
+  "gw_resv_info%cells": [
+   "gwflow_read:1129"
+  ],
+  "gw_resv_info%elev": [
+   "gwflow_read:1130"
+  ],
+  "gw_resv_info%hydc": [
+   "gwflow_read:1131"
+  ],
   "gw_resv_info%ncon": [
    "gwflow_read:1104",
    "gwflow_read:1113",
    "gwflow_read:1128"
   ],
+  "gw_resv_info%thck": [
+   "gwflow_read:1132"
+  ],
   "gw_salt_in": [
    "sd_channel_control3:125"
+  ],
+  "gw_satx_info%cells": [
+   "gwflow_read:864"
   ],
   "gw_satx_info%ncon": [
    "gwflow_read:851",
@@ -462942,6 +463004,9 @@
    "gwflow_tile:58",
    "wallo_canal:69"
   ],
+  "gw_state%tile": [
+   "gwflow_read:1047"
+  ],
   "gw_state%vaft": [
    "gwflow_output_day:724",
    "gwflow_simulate:436"
@@ -462972,6 +463037,9 @@
   ],
   "gw_tile_flag": [
    "gwflow_read:1081"
+  ],
+  "gw_tile_info%cells": [
+   "gwflow_read:1075"
   ],
   "gw_tile_info%ncon": [
    "gwflow_read:1062",
@@ -463191,67 +463259,90 @@
   "gwsol_chem%bed_flag": [
    "gwflow_chem:109",
    "gwflow_read:1790",
-   "gwflow_read:1795"
+   "gwflow_read:1795",
+   "gwflow_read:1809",
+   "gwflow_read:1814"
   ],
   "gwsol_chem%bed_no3a": [
    "gwflow_read:1702",
    "gwflow_read:1793",
-   "gwflow_read:1798"
+   "gwflow_read:1798",
+   "gwflow_read:1812",
+   "gwflow_read:1817"
   ],
   "gwsol_chem%bed_o2a": [
    "gwflow_read:1701",
    "gwflow_read:1792",
-   "gwflow_read:1797"
+   "gwflow_read:1797",
+   "gwflow_read:1811",
+   "gwflow_read:1816"
   ],
   "gwsol_chem%bed_sse": [
    "gwflow_read:1791",
-   "gwflow_read:1796"
+   "gwflow_read:1796",
+   "gwflow_read:1810",
+   "gwflow_read:1815"
   ],
   "gwsol_chem%ino3": [
    "gwflow_read:1695",
-   "gwflow_read:1710"
+   "gwflow_read:1710",
+   "gwflow_read:1725"
   ],
   "gwsol_chem%kd_boron": [
    "gwflow_read:1699",
-   "gwflow_read:1714"
+   "gwflow_read:1714",
+   "gwflow_read:1729"
   ],
   "gwsol_chem%kd_seo3": [
    "gwflow_read:1698",
-   "gwflow_read:1713"
+   "gwflow_read:1713",
+   "gwflow_read:1728"
   ],
   "gwsol_chem%kd_seo4": [
    "gwflow_read:1697",
-   "gwflow_read:1712"
+   "gwflow_read:1712",
+   "gwflow_read:1727"
   ],
   "gwsol_chem%kseo3": [
-   "gwflow_read:1716"
+   "gwflow_read:1716",
+   "gwflow_read:1731"
   ],
   "gwsol_chem%kseo4": [
    "gwflow_read:1700",
-   "gwflow_read:1715"
+   "gwflow_read:1715",
+   "gwflow_read:1730"
   ],
   "gwsol_chem%nshale": [
    "gwflow_read:1738"
   ],
   "gwsol_chem%oxyg": [
    "gwflow_read:1696",
-   "gwflow_read:1711"
+   "gwflow_read:1711",
+   "gwflow_read:1726"
   ],
   "gwsol_chem%shale": [
    "gwflow_read:1750",
-   "gwflow_read:1755"
+   "gwflow_read:1755",
+   "gwflow_read:1769",
+   "gwflow_read:1774"
   ],
   "gwsol_chem%shale_no3a": [
    "gwflow_read:1753",
-   "gwflow_read:1758"
+   "gwflow_read:1758",
+   "gwflow_read:1772",
+   "gwflow_read:1777"
   ],
   "gwsol_chem%shale_o2a": [
    "gwflow_read:1752",
-   "gwflow_read:1757"
+   "gwflow_read:1757",
+   "gwflow_read:1771",
+   "gwflow_read:1776"
   ],
   "gwsol_chem%shale_sseratio": [
    "gwflow_read:1751",
-   "gwflow_read:1756"
+   "gwflow_read:1756",
+   "gwflow_read:1770",
+   "gwflow_read:1775"
   ],
   "gwsol_cons": [
    "gwflow_read:1605",
@@ -467440,7 +467531,8 @@
   "hru_num_cells": [
    "gwflow_read:2111",
    "gwflow_read:2122",
-   "gwflow_read:2133"
+   "gwflow_read:2133",
+   "gwflow_read:2158"
   ],
   "hru_pump": [
    "gwflow_pump_allo:186",
@@ -472417,7 +472509,9 @@
   ],
   "lsu_num_cells": [
    "gwflow_read:2047",
-   "gwflow_read:2076"
+   "gwflow_read:2059",
+   "gwflow_read:2076",
+   "gwflow_read:2097"
   ],
   "lsu_out%num": [
    "lsu_read_elements:77"
@@ -474281,6 +474375,7 @@
    "ch_rthr:176",
    "ch_rtmusk:66",
    "ch_rtmusk:167",
+   "command:339",
    "hru_hyds:197",
    "hru_hyds:200",
    "hru_hyds:207",
@@ -474374,6 +474469,9 @@
   "ob%rcvob_inhyd": [
    "hyd_connect:382",
    "hyd_connect:398"
+  ],
+  "ob%ru": [
+   "ru_read_elements:186"
   ],
   "ob%ru_tot": [
    "ru_read_elements:117",
@@ -478661,6 +478759,8 @@
    "res_initial:49"
   ],
   "res_ob%d_mon_past": [
+   "res_control:118",
+   "res_control:119",
    "res_initial:51"
   ],
   "res_ob%daily_demand_array": [
@@ -478686,6 +478786,8 @@
    "res_initial:39"
   ],
   "res_ob%i_mon_past": [
+   "res_control:114",
+   "res_control:115",
    "res_initial:43"
   ],
   "res_ob%irrig_track": [
@@ -482289,6 +482391,7 @@
   "soil%ly%prk": [
    "swr_percmacro:54",
    "swr_percmacro:57",
+   "swr_percmacro:75",
    "swr_percmain:127",
    "varinit:82",
    "swr_percmacro:66"
@@ -486311,8 +486414,11 @@
    "cal_cond_read:62"
   ],
   "upion1": [
+   "salt_chem_aqu:190",
    "salt_chem_aqu:202",
-   "salt_chem_hru:275"
+   "salt_chem_hru:263",
+   "salt_chem_hru:275",
+   "salt_chem_soil_single:170"
   ],
   "upion2": [
    "salt_chem_aqu:191",
@@ -488197,7 +488303,8 @@
    "swift_output:112"
   ],
   "wst%tlag": [
-   "cli_staread:56"
+   "cli_staread:56",
+   "climate_control:230"
   ],
   "wst%tlag_mne": [
    "climate_control:232",

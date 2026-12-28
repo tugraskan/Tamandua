@@ -26,7 +26,7 @@ from tamandua.index.operators import (
     _ACCESS, _ATTRIBUTE_ACCESS, _BLOCK, _DERIVED, _END_INTERFACE, _END_TYPE, _MODULE, _REBIND, _TYPE_OPEN,
 )
 from tamandua.index.operators import _INTERFACE as _INTERFACE_NAME
-from tamandua.index.reads import _LABEL, LogicalStatement, split_top_level
+from tamandua.index.reads import _LABEL, LogicalStatement, _assignment, _designator, split_top_level
 
 if TYPE_CHECKING:
     from tamandua.index.pinned import PinnedSource, Scope
@@ -49,7 +49,6 @@ _PROCEDURE = re.compile(r"^procedure\s*\([^()]*\)([^:]*)::\s*(.*)$", re.IGNORECA
 _ATTRIBUTE = re.compile(r"^(?:dimension|allocatable|pointer|target|common)\b(?!\s*[=%(])(.*)$", re.IGNORECASE)
 _BRACKETED = re.compile(r"\b([a-z_]\w*)\s*\(", re.IGNORECASE)
 _INCLUDE = re.compile(r"^#?\s*include\b\s*['\"<]", re.IGNORECASE)
-_ASSIGNED = re.compile(r"^([a-z_]\w*)\s*\([^()]*\)\s*=(?![=>])", re.IGNORECASE)
 _SPECIFICATION = re.compile(r"::|^(?:integer|real|double\s*precision|complex|logical|character|type|class|external"
                             r"|dimension|procedure)\b", re.IGNORECASE)
 _LEADING = re.compile(r"\s*([a-z_]\w*)", re.IGNORECASE)
@@ -202,8 +201,9 @@ def _read_spec(unit: Unit) -> Spec:
                 (spec.private if access.group(1).lower() == "private" else spec.public).update(_names(access.group(2)))
             elif access.group(1).lower() == "private":
                 spec.private_default = True
-        elif assigned := _ASSIGNED.match(code):
-            spec.assigned.add(assigned.group(1).lower())
+        elif "=" in code and (assigned := _assignment(code)) and assigned[1] == "=" \
+                and (made := _designator(assigned[0], 0)).groups and len(made.names) == 1:
+            spec.assigned.add(made.path)
         if unit.kind == "module" and (access := _ATTRIBUTE_ACCESS.match(code)):
             (spec.private if access.group(1).lower() == "private" else spec.public).update(_names(access.group(2)))
     return spec
@@ -277,8 +277,7 @@ class Names:
 
     def modules(self, name: str) -> list[Unit]:
         if name not in self._modules:
-            pattern = re.compile(rf"\bmodule\s+{re.escape(name)}\b")
-            self._modules[name] = [unit for file, text in self.source._folded.items() if pattern.search(text)
+            self._modules[name] = [unit for file in self.source.module_files.get(name, ())
                                    for unit in self.units(file) if unit.kind == "module" and unit.name == name]
         return self._modules[name]
 

@@ -227,6 +227,9 @@ def switch_report(index: SourceIndex, source: PinnedSource | Path | str | None, 
     gaps: list[dict[str, Any]] = [
         {"gap": "configured_value", "message": "The value a dataset sets is not in the source. Ask DataSelector."},
         {"gap": "executed_branch", "message": "No branch here is shown to have run. Ask Investigator."}]
+    if index.provenance.writers_missing:
+        gaps.append({"gap": "old_facts", "message": f"These facts omit {index.provenance.writers_missing}. Rebuild them "
+                     "with swatplus-build."})
     file, _, line = row["at"].rpartition(":")
     name = pinned.file(file)
     default: dict[str, Any] = {"value": _integer(row.get("initializer") or ""), "initializer": row.get("initializer"),

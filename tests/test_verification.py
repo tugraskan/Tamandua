@@ -245,6 +245,17 @@ def test_an_interface_body_is_not_a_second_definition(tmp_path):
     assert PinnedSource.open(*build(tmp_path / "a", faces=header)).definitions("apply") == ["apply.f90:1"]
 
 
+def test_a_routine_is_found_whatever_stands_around_its_header():
+    """Only files that can define a name are read for it, so none may be passed over."""
+    texts = {"a.f90": "! the end of the program\nsubroutine one\nend subroutine one\n",
+             "b.f90": "recursive SUBROUTINE &\n  ! why\n  & Two(x)\nend subroutine\nmodule &\n three\nend module\n",
+             "c.f90": "! subroutine one is elsewhere\ncall one\n! module\nmodule four\nend module four\n"}
+    pinned = PinnedSource(None, texts)
+    assert pinned.definitions("one") == ["a.f90:2"] and pinned.definitions("TWO") == ["b.f90:1"]
+    assert pinned.definitions("three") == [] == pinned.definitions("elsewhere")
+    assert [len(pinned.names.modules(name)) for name in ("three", "four", "one")] == [1, 1, 0]
+
+
 @requires_corpus
 def test_a_call_behind_the_preprocessor_is_uncertain(tmp_path):
     text = TOP.replace("        call other_work\n", "#ifdef FAST\n        call other_work\n#endif\n")

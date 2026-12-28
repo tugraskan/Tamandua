@@ -14,6 +14,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterable
 
+from tamandua.index.reads import _assignment
+
 
 _SUBROUTINE_OPEN = re.compile(
     r"^\s*(?:(?:recursive|pure|elemental|module)\s+)*"
@@ -48,11 +50,6 @@ _DECLARATION = re.compile(
     r"^\s*(?:integer|real|double\s+precision|logical|"
     r"character(?:\s*\([^)]*\))?|type\s*\([^)]+\)|class\s*\([^)]+\))"
     r"(?:\s*\*\s*\d+)?(?=\s|,|::)(.*)",
-    re.IGNORECASE,
-)
-_ASSIGNMENT = re.compile(
-    r"^\s*[a-z_]\w*(?:\([^()]*\))?(?:%[a-z_]\w*(?:\([^()]*\))?)*"
-    r"\s*=\s*(?!=)(.*)$",
     re.IGNORECASE,
 )
 _TRAILING_OPERATOR = re.compile(
@@ -279,8 +276,8 @@ def _scan_file(
                     (name, item.start) for name in _declaration_names(declaration.group(1))
                 )
 
-        assignment = _ASSIGNMENT.match(code) if "=" in code else None
-        if assignment and _TRAILING_OPERATOR.search(assignment.group(1)):
+        assignment = _assignment(code.strip()) if "=" in code else None
+        if assignment and assignment[1] == "=" and _TRAILING_OPERATOR.search(assignment[2]):
             procedure = _current_procedure(stack)
             warnings.append(ScannerWarning(
                 code="incomplete_assignment",

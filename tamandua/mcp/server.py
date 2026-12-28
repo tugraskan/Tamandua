@@ -236,8 +236,8 @@ def t_writers(index: SourceIndex, variable: str) -> Any:
     return {
         "variable": variable,
         "assignments": details or "none",
-        **({"coverage_note": "These facts omit logical IF assignments. Rebuild with swatplus-build."}
-           if not index.provenance.logical_if_writers_indexed else {}),
+        **({"coverage_note": f"These facts omit {index.provenance.writers_missing}. Rebuild with swatplus-build."}
+           if index.provenance.writers_missing else {}),
         **({"record_operators": whole} if whole else {}),
         **({"record_operators": NOT_INDEXED} if index.operators is None and "%" in path else {}),
         **({"reads_omitted": {"count": sum(omitted.values()), "by_file": dict(sorted(omitted.items()))}}
@@ -654,7 +654,8 @@ TOOLS: list[tuple[str, str, dict, Callable]] = [
                 "it or a component (`via: read`, with the `file` read; an "
                 "implied DO loads its items), then those that load a whole "
                 "record it is part of, which also name that `record`. "
-                "Facts built with index format 7 include logical IF assignments. "
+                "Facts built with index format 7 include logical IF assignments, and format 12 "
+                "those with brackets inside a subscript; `coverage_note` says when some are missing. "
                 "All indexed assignments are listed. At most 20 READ sites are listed, and "
                 "`reads_omitted` counts the rest by file. Relevant "
                 "scanner warnings are returned separately when present. "

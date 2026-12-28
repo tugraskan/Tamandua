@@ -46,7 +46,7 @@ from typing import Any, Callable, Iterable
 
 from tamandua import __version__
 from tamandua.index.build import (
-    LOGICAL_IF_WRITER_FORMAT, IndexError_, IOUse, SourceIndex, _under, field_path, path_prefixes,
+    LOGICAL_IF_WRITER_FORMAT, NESTED_TARGET_WRITER_FORMAT, IndexError_, IOUse, SourceIndex, _under, field_path, path_prefixes,
 )
 from tamandua.index.context import ContextRegion
 from tamandua.index.layouts import (
@@ -1187,7 +1187,10 @@ def comparability(old: SourceIndex, new: SourceIndex) -> dict[str, Any]:
                       - {f"{item.procedure}:{item.line}" for items in index.writer_statements.values() for item in items})
                   for index in (old, new)) if not without else 0
     section("writers", [*sidecar, *uneven],
-            [f"{missing} assignment sites have no stored statement"] if missing else [])
+            [*([f"{missing} assignment sites have no stored statement"] if missing else []),
+             *([] if low >= NESTED_TARGET_WRITER_FORMAT else [
+                 f"{named}: assignments with brackets inside a subscript need format {NESTED_TARGET_WRITER_FORMAT}; an "
+                 "older side leaves them out, so one may show as added or removed, or not at all"])])
     contexts = needs(_CONTEXTS, "conditions and loops around a statement")
     section("guards", [*sidecar, *contexts], [])
     absent = [name for name, index in (("old", old), ("new", new)) if index.operators is None]

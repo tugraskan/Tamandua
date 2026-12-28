@@ -63,7 +63,7 @@ LIMITS = [
     "text to --at and --variable.",
     "Units are the text of declaration comments, compared as written and never converted.",
     "Two arguments naming one variable, ENTRY, GOTO, EQUIVALENCE and COMMON are not resolved. In a routine with a "
-    "jump nothing is proven.",
+    "jump nothing is proven. The order in which pointers are associated is not followed.",
     "Subscripts are compared as text or literal numbers. Two branches of an IF that both assign a value are both "
     "candidates, and so is an assignment above that IF, although the branches together replace it.",
 ]
@@ -242,7 +242,7 @@ def _guards(walk: _Walk, scope: Scope, line: int) -> dict[str, Any]:
         for root, name in re.findall(r"(?<![%\w])([a-z_]\w*)\s*%\s*([a-z_]\w*)", region.statement, re.IGNORECASE):
             binding = walk.pinned.names.resolve(scope, root)
             if binding.kind == MODULE_VARIABLE and TIME_TYPE in (binding.vartype or "").lower():
-                info = walk.flow.info(binding, ((root.lower(), None), (name.lower(), None)))
+                info = walk.flow.tables.info(binding, ((root.lower(), None), (name.lower(), None)))
                 period[f"{root}%{name}".lower()] = info.get("meaning", "not documented")
     row: dict[str, Any] = {"guards": rows} if rows else {}
     if status != "available":
@@ -421,6 +421,10 @@ def _open(index: SourceIndex, source: PinnedSource | Path | str | None) -> Pinne
         raise Unverifiable("facts_without_reads", "These facts carry no reads; the RHS sidecar is missing.")
     if index.operators is None:
         raise Unverifiable("facts_without_operators", "These facts predate record operators (index format 9).")
+    if index.provenance.writers_missing:
+        # A missing writer leaves no gap, so nothing could be called proven, or complete.
+        raise Unverifiable("facts_incomplete_writers", f"These facts omit {index.provenance.writers_missing}. Rebuild "
+                           "them with swatplus-build (index format 12).")
     return pinned
 
 
