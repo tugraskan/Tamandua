@@ -73,6 +73,10 @@ have no rows. That is not proof that something never happens.
   routines, or a name with two meanings returns candidates to pass back.
 - A bare component resolves on its own only when one indexed path ends in it.
   `matched_by` says so.
+- With an index older than format 12, variable results are marked `partial`.
+  Each page includes a `coverage_note` explaining which assignments can be
+  missing. Known sites are still shown. Rebuild the index with `swatplus-build`
+  before relying on a claim that no assignment was found.
 - A misspelled name returns `similar_spelling` and no evidence.
 - When a question names one procedure and a variable or file, the sites are
   limited to that procedure. `rows_outside_within` counts the rest

@@ -269,8 +269,10 @@ def _variable(index: SourceIndex, target: Target) -> Evidence:
     if not index.reads_indexed:
         reason = "These facts carry no reads. Rebuild with swatplus-build."
         unavailable = {"uses": reason, "outputs": reason, "possible_record_outputs": reason}
-    if not index.provenance.logical_if_writers_indexed:
-        notes.append("These older facts omit logical IF assignments.")
+    if index.provenance.writers_missing:
+        for key in ("writes", "possible_record_writes"):
+            if not sections[key]:
+                unavailable[key] = "Assignment coverage is incomplete. See coverage_note."
     wanted = target.sections or ("declarations", "writes", "inputs", "uses", "outputs")
     if "writes" in wanted and not sections["writes"] and sections["possible_record_writes"]:
         wanted = (*wanted, "possible_record_writes")
@@ -888,8 +890,12 @@ class _Reply:
     def payload(self) -> dict:
         results = [self.result(position) for position in range(len(self.found))]
         reasons = {row["reason"] for row in self.plan.unresolved}
+        # Ordinary evidence notes disappear on section pages. Keep this warning
+        # in the reply itself, including when the missing write hid the target.
+        missing = self.index.provenance.writers_missing if any(
+            target.task == "variable" for target in self.plan.targets) else None
         if results:
-            status = ("partial" if reasons or self.not_covered
+            status = ("partial" if reasons or self.not_covered or missing
                       else "found" if any(evidence.answers for _, evidence in self.found) else "no_evidence")
         else:
             status = next(name for name in ("ambiguous", "not_found", "unsupported") if name in reasons)
@@ -897,6 +903,8 @@ class _Reply:
         out: dict[str, Any] = {"status": status, "source": {
             "commit": (prov.source_commit or "unknown")[:12], "fingerprint": prov.source_fingerprint[:12],
             "compile_status": prov.compile_status}}
+        if missing:
+            out["coverage_note"] = f"These facts omit {missing}. Rebuild with swatplus-build."
         if results:
             out["results"] = results
         if self.plan.unresolved:

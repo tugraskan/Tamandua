@@ -1,5 +1,6 @@
 """The opt-in investigate_source tool: routing, citations, limits and an unchanged default."""
 
+from dataclasses import replace
 import io
 import json
 import re
@@ -38,7 +39,7 @@ def _declared(name, line=2, text="real"):
 def _index() -> SourceIndex:
     index = SourceIndex(provenance=Provenance(
         source_path="/src", source_commit="0123456789abcdef", source_describe=None, source_fingerprint="f" * 32,
-        generated_at="2026-12-24T00:00:00Z", format_version="11", parser_commit=None))
+        generated_at="2026-12-24T00:00:00Z", format_version="12", parser_commit=None))
     index.operators = OperatorFacts()
     for name in ("main", "command", "land_control", "soil_step", "pool_read", "pool_output", "salt_balance"):
         index.procedures[name] = Procedure(name, None, f"{name}.f90:1-900", f"{name}.f90", kind="subroutine")
@@ -383,6 +384,35 @@ def test_a_scope_without_sites_is_not_reported_as_found() -> None:
 def test_a_follow_up_about_the_same_routine_is_read() -> None:
     result = investigate_source(_index(), "What calls land_control and what does it call?")["results"][0]
     assert set(result["evidence"]) == {"callers", "callees"}
+
+
+@pytest.mark.parametrize("compact", [False, True])
+def test_incomplete_writers_cannot_give_a_silent_negative(compact) -> None:
+    index = _index()
+    args = dict(target="pool_day%water", task="variable", section="writes")
+    current = investigate_source(index, **args)
+    assert current["status"] == "no_evidence" and "coverage_note" not in current
+    index.provenance = replace(index.provenance, format_version="11")
+    response = _ask(index, compact=compact, **args)["result"]["content"][0]["text"]
+    reply = json.loads(response)
+    assert reply["status"] == "partial"
+    assert "subscript" in reply["coverage_note"] and "swatplus-build" in reply["coverage_note"]
+    result = reply["results"][0]
+    assert "writes" in result["unavailable"] and "writes" not in result.get("none_indexed", [])
+
+
+@pytest.mark.parametrize("version", ["6", "11"])
+def test_incomplete_writers_keep_known_sites_and_warn_on_every_page(version) -> None:
+    index = _index()
+    index.provenance = replace(index.provenance, format_version=version)
+    for offset in (0, 1):
+        reply = investigate_source(index, target="pool%water", task="variable", section="writes", offset=offset, limit=1)
+        assert reply["status"] == "partial" and _sites(reply, "writes")
+        assert ("logical IF" in reply["coverage_note"]) == (version == "6")
+        assert len(json.dumps(reply, separators=(",", ":")).encode()) <= MAX_BYTES
+    question = investigate_source(index, "Where is pool%water set in pool_read?")
+    assert question["status"] == "partial" and "swatplus-build" in question["coverage_note"]
+    assert "coverage_note" not in investigate_source(index, target="soil_step", task="procedure")
 
 
 def test_older_facts_say_unavailable_instead_of_none() -> None:
